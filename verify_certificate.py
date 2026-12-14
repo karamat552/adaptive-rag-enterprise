@@ -137,6 +137,19 @@ def _verify_signature(cert: dict) -> dict:
 
 
 def main(argv=None) -> int:
+    # Console-encoding guard (2026-12-14): a Windows cp1252 console cannot
+    # print every character a receipt may legitimately carry (e.g. U+202F
+    # narrow no-break space in filing prose) — the verifier CRASHED mid-
+    # report, before the verdict, on exactly that. Reconfigure to UTF-8
+    # with replacement so an auditor on any console ALWAYS sees the
+    # verdict; a mangled glyph beats a dead verifier.
+    for _stream in (sys.stdout, sys.stderr):
+        try:
+            if _stream.encoding and \
+                    _stream.encoding.lower().replace("-", "") != "utf8":
+                _stream.reconfigure(encoding="utf-8", errors="replace")
+        except (AttributeError, ValueError, OSError):
+            pass        # non-reconfigurable stream (IDE capture) — best effort
     ap = argparse.ArgumentParser(
         description="Offline verifier for an Adaptive-RAG Compliance Audit "
                     "Bundle. Zero dependencies; stdlib only.")
