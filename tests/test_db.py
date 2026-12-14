@@ -1,4 +1,4 @@
-"""
+﻿"""
 DB test suite.
 - UNIT tests: pure logic, no DB. Run everywhere.
 - INTEGRATION tests: marked 'integration', auto-skip unless BOTH the admin and
@@ -373,3 +373,94 @@ def test_embedding_geometry_supports_near_exact_replay():
     assert dist("What was Tesla's total automotive revenues in Q4 2023?",
                 "What did Tesla book in automotive segment revenues for "
                 "the fiscal quarter ended December 31, 2023?") > radius
+
+
+
+
+# ---------------------------------------------------------------------------
+# health_check identity honesty (live finding 2026-12-14): /health must not
+# report healthy via the ADMIN identity alone while the RUNTIME identity --
+# the one every query uses -- is broken. Offline: both identities monkey-
+# patched, no database touched.
+# ---------------------------------------------------------------------------
+
+def _mk_cursor():
+    """psycopg2-shaped fake: fetchone lives ON the cursor (health_check's
+    `cur.execute(...); cur.fetchone()` pattern)."""
+
+    class _C:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+        def execute(self, *a, **k):
+            return None
+
+        def fetchone(self):
+            return (0,)
+
+    return _C()
+
+
+def _mk_conn():
+    """A context-manager connection whose .cursor() is also a context
+    manager (health_check uses `with conn, conn.cursor()`)."""
+    class _Conn:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+        def cursor(self, *a, **k):
+            return _mk_cursor()
+
+    return _Conn()
+
+
+def test_health_check_degraded_when_runtime_identity_breaks(monkeypatch):
+    """Admin view fine + runtime probe failing => status 'degraded' with the
+    runtime error surfaced -- never a green light over a broken serving path."""
+    import db
+
+    monkeypatch.setattr(db, "admin_connection", lambda *a, **k: _mk_conn())
+
+    def _boom(tenant_id=None):
+        raise RuntimeError("password authentication failed for user 'app_rag'")
+
+    monkeypatch.setattr(db, "get_db_connection", _boom)
+    out = db.health_check()
+    assert out["status"] == "degraded"
+    assert out["runtime_identity"] == "unhealthy"
+    assert "app_rag" in out["runtime_error"]
+
+
+def test_health_check_unhealthy_when_admin_view_fails(monkeypatch):
+    """Even the corpus view failing => 'unhealthy', and the function NEVER
+    raises (a health endpoint that 500s is worse than a frown)."""
+    import db
+
+    def _boom(*a, **k):
+        raise RuntimeError("connect timeout")
+
+    monkeypatch.setattr(db, "admin_connection", _boom)
+    out = db.health_check()
+    assert out["status"] == "unhealthy"
+    assert out["chunks"] is None
+    assert "admin view failed" in out["error"]
+
+
+def test_health_check_healthy_requires_both_identities(monkeypatch):
+    """Both probes ok => healthy, with the runtime stamp present."""
+    import db
+
+    monkeypatch.setattr(db, "admin_connection", lambda *a, **k: _mk_conn())
+    monkeypatch.setattr(db, "get_db_connection",
+                        lambda tenant_id=None: _mk_conn())
+    out = db.health_check()
+    assert out["status"] == "healthy"
+    assert out["runtime_identity"] == "ok"
+
+

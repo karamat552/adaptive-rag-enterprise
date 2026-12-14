@@ -389,15 +389,23 @@ def verify_rls_runtime_identity() -> None:
     logger.info("Runtime identity '%s' is RLS-subject ✅", user)
 
 
-def close_pool() -> None:
+def close_pool(*, quiet: bool = False) -> None:
+    """Idempotent close. The atexit path passes quiet=True: at interpreter
+    shutdown the logging handlers' streams may already be closed (pytest
+    capture teardown), so the goodbye log either prints a confusing
+    "--- Logging error ---" report or — in a race — flips the exit code of
+    a fully-green suite (observed live: 474 passed, exit flapped 0/1 with
+    the call stack landing exactly on this log line). Runtime shutdown
+    (main.py lifespan) keeps the log: its streams are alive."""
     global _db_pool
     if _db_pool is not None:
         _db_pool.closeall()
         _db_pool = None
-        logger.info("Connection pool closed.")
+        if not quiet:
+            logger.info("Connection pool closed.")
 
 
-atexit.register(close_pool)
+atexit.register(lambda: close_pool(quiet=True))
 
 
 def _db_retry() -> Retrying:
@@ -1921,22 +1929,52 @@ def get_xbrl_facts(company: Optional[str] = None,
 # 7. OPS HELPERS
 # ===========================================================================
 def health_check(tenant_id: Optional[str] = None) -> Dict[str, Any]:
+    """Ops health — TWO identities probed, because they fail differently
+    (live finding 2026-12-14): the ADMIN identity answers the corpus-shape
+    questions (epoch, chunks) and can be fully healthy while the RUNTIME
+    identity — the one every query actually uses — is broken (a stale
+    password/endpoint made /search 500 for every caller while /health
+    stayed green). Honest statuses:
+      healthy   = admin view AND runtime probe both ok
+      degraded  = corpus view ok but the serving path is BROKEN
+      unhealthy = even the admin/corpus view failed
+    Additive fields (runtime_identity, runtime_error) — existing parsers
+    of status/epoch/chunks keep working; the status semantics just got
+    honest."""
     cfg = get_settings()
     tid = tenant_id or cfg.default_tenant
-    with admin_connection() as conn, conn.cursor() as cur:
-        cur.execute("SELECT epoch FROM corpus_state WHERE id = 1;")
-        epoch = cur.fetchone()[0]
-        cur.execute("SELECT COUNT(*) FROM multi_agent_chunks;")
-        chunks = cur.fetchone()[0]
-        cur.execute(
-            "SELECT COUNT(*) FROM semantic_cache WHERE tenant_id = %s "
-            "AND corpus_epoch = (SELECT epoch FROM corpus_state WHERE id = 1);",
-            (tid,),
-        )
-        live_cache = cur.fetchone()[0]
-    return {"status": "healthy", "epoch": epoch, "chunks": chunks,
-            "live_cache_entries": live_cache, "model": cfg.embed_model_name,
-            "tenant": tid}
+    try:
+        with admin_connection() as conn, conn.cursor() as cur:
+            cur.execute("SELECT epoch FROM corpus_state WHERE id = 1;")
+            epoch = cur.fetchone()[0]
+            cur.execute("SELECT COUNT(*) FROM multi_agent_chunks;")
+            chunks = cur.fetchone()[0]
+            cur.execute(
+                "SELECT COUNT(*) FROM semantic_cache WHERE tenant_id = %s "
+                "AND corpus_epoch = (SELECT epoch FROM corpus_state WHERE id = 1);",
+                (tid,),
+            )
+            live_cache = cur.fetchone()[0]
+    except Exception as exc:
+        return {"status": "unhealthy", "epoch": None, "chunks": None,
+                "live_cache_entries": None, "model": cfg.embed_model_name,
+                "tenant": tid, "runtime_identity": "unknown",
+                "error": f"admin view failed: {type(exc).__name__}: {exc}"[:200]}
+    runtime, runtime_error = "ok", None
+    try:
+        with get_db_connection(tenant_id=tid) as conn, conn.cursor() as cur:
+            cur.execute("SELECT 1;")
+            cur.fetchone()
+    except Exception as exc:
+        runtime = "unhealthy"
+        runtime_error = f"{type(exc).__name__}: {exc}"[:200]
+    out = {"status": "healthy" if runtime == "ok" else "degraded",
+           "epoch": epoch, "chunks": chunks,
+           "live_cache_entries": live_cache, "model": cfg.embed_model_name,
+           "tenant": tid, "runtime_identity": runtime}
+    if runtime_error:
+        out["runtime_error"] = runtime_error
+    return out
 
 
 def corpus_stats() -> Dict[str, Any]:
