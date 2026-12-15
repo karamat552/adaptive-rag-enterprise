@@ -62,6 +62,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 from db import (check_semantic_cache, delete_semantic_cache_entry,
                 get_xbrl_facts, pgvector_hybrid_search,
                 save_to_semantic_cache, save_verification_receipt)
+from gates_arithmetic import check_breakdown_sums
 
 logger = logging.getLogger("EnterpriseRAG")
 load_dotenv()
@@ -3328,6 +3329,25 @@ async def fact_checker_guard(state: MultiAgentState) -> MultiAgentState:
             return {"grounded": False, "outcome": "unverified_system",
                     "xbrl_issues": xbrl_issues}
 
+    # Draft-internal arithmetic consistency (the 6th deterministic gate;
+    # live-caught 2026-12-15 by the baseline battle's blind judge): a
+    # CERTIFIED brief asserted "sales $20,630M + credits $433M comprised
+    # the total $21,563M" -- the components DON'T SUM ($500M gap). Every
+    # evidence-facing gate passed because each figure IS in the evidence;
+    # no gate checked the DRAFT'S OWN SUM. Pure math, zero tokens, same
+    # fail-closed contract; the module (gates_arithmetic.py) is also the
+    # seed of the module split (GAP_ANALYSIS #9) -- gates leave the
+    # monolith one at a time. Decline-to-judge: no part-whole cue -> no
+    # check, never a guess.
+    breakdown_issues = check_breakdown_sums(draft)
+    if breakdown_issues:
+        logger.warning("Breakdown-arithmetic pre-audit REJECT (%d): %s",
+                       len(breakdown_issues),
+                       [(i["components"], i["claimed_total"],
+                         i["computed_total"]) for i in breakdown_issues[:3]])
+        return {"grounded": False, "outcome": "unverified_system",
+                "breakdown_issues": breakdown_issues}
+
     # AUDIT-CONTEXT DEDUP (token plan, 2026-09-07): the draft's prose
     # already QUOTES the evidence it relies on — sending full chunks the
     # auditor has effectively seen (in the draft) is the same double-pay
@@ -3492,8 +3512,19 @@ NOTE: percentages quoted from the source table's '% Change' column are VERBATIM 
         except Exception as receipt_err:
             logger.warning("Receipt save skipped (non-fatal): %s", receipt_err)
 
+        # THE SERVED ANSWER = THE CERTIFIED TEXT (live-caught 2026-12-15
+        # by the baseline battle's blind judge, run 64b46e85d009): the
+        # ledger rebuild mutated a LOCAL `draft` — the cache and the
+        # receipt saw the corrected, ledgers-agree text, but this return
+        # never carried it, so state["final_executive_report"] (what
+        # arun_query serves and the user reads) kept the PRE-rebuild
+        # draft. Measured divergence: receipt 1056 chars WITH the
+        # deterministic table vs served 975 chars with the model's own
+        # under-enumerated ledger. From here on the served answer IS the
+        # certified one — the user reads exactly what the receipt proves.
         return _with_usage(state, usage.totals(),
-                           {"grounded": True, "outcome": "vectorstore"})
+                           {"grounded": True, "outcome": "vectorstore",
+                            "final_executive_report": draft})
     audit_reason = getattr(audit, "explanation", None) or audit_reason \
         or "no-explanation-provided"
     logger.warning("AUDIT REJECT: %s", audit_reason)

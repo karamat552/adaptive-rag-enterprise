@@ -158,3 +158,140 @@ makes every kill resumable.
   Render dashboard's DATABASE_URL does NOT contain `-pooler` — if it
   does, production tenant binding is racy under concurrency (fails loud,
   no leak, but random query errors). Full suite: 477 passed, exit 0.
+- 2026-12-14 (PUSHED): `197c0d7` honest health + tests · `1012fff`
+  verifier UTF-8 guard (both copies) · `affe6a0` the battle instrument +
+  tracker -> main; Render auto-deploy building. Owner already removed
+  `-pooler` from the Render DATABASE_URL (verified: /health healthy AND
+  /verify/2d96298969e7 verified:true through the RUNTIME path post-fix).
+  Next: confirm deployed /health carries runtime_identity, then fire the
+  20-question battle.
+- 2026-12-15 (BATTLE DAY — steps 1-2 launched): pre-flight caught two
+  instrument bugs before the real data: (a) blank-env trap — `.env`
+  carries `RAG_EXECUTIVE_MODEL=` EMPTY and getenv('') is not the default;
+  fixed with `or`-chains (_model/_client); (b) the plain model's own
+  refusal phrasing ("the excerpts do not include...") was not in the
+  refusal-marker family — live-caught by the 2-question smoke (A02
+  classified as an answer), fixed + locked. Smoke also showed the rival
+  INVENTING a citation format (【1†L1-L9】 — OpenAI web-style, not the
+  mandated [n]); harmless for scoring, the judge sees it. Real arms
+  running: plain (20 q) then noctx (20 q), eval_out/baseline_answers.jsonl,
+  flush-per-question.
+- 2026-12-15 (STEPS 1-2 COMPLETE — 40 answers, 0 harness errors):
+  **noctx** (memory-only): answered 20/20 — NEVER refuses; gold accuracy
+  6/10 (60%); **88 fabricated figures across 18/20 answers** ($24B
+  "Apple net income" vs the real $22,956M; invented EPS $0.66/$0.85;
+  E02 alone carried 16) — the hallucination floor, measured. ~11.7K
+  tokens. **plain** (k=8 + one prompt): answered 9/20 —
+  **recall@answerable 40%** (4/10 covered; ALL 3 alias phrasings refused
+  — A11/A15/A17 — plus A02/A07/E02: the retrieval-composition gap the
+  fact store kills); when it answered: **4/4 gold-accurate, 0
+  fabrications**; refused 3/3 truly-absent questions honestly; C05
+  (FY-2022) answered CORRECTLY from the corpus's own FY columns
+  (394,328) — the battery's demote class ≠ must-refuse, noted for the
+  system-arm comparison. ~41.8K tokens, p50 8.8s. Metric bug fixed
+  mid-analysis: gold accuracy was counting refused rows as False —
+  now measured over ANSWERED questions only (coverage_eval house rule).
+  Next: step 3 (system arm) + step 4 (judge) + step 5 (report).
+- 2026-12-15 (STEP 3 COMPLETE — the system's turn): **covered 10/10
+  answered at 0 tokens each (FastPath, ~9s, receipts attached), gold
+  accuracy 10/10**; uncovered 4/6 certified (B02/B03/B07/D01), 2 honest
+  refusals BY THE GATES (B08 scale pre-audit reject; D05 the AUDITOR
+  rejecting interpretive "surged because of tax benefit" claims — the
+  machinery visibly working); wrong-class 4/4 correct behaviors (C01/C04
+  refused, C02 honest-absence certified — "Q1 2023 is not disclosed in
+  any of the supplied source documents" with citations, C05 answered
+  from corpus FY columns). Fabrications: **0 true** — 2 symmetric-check
+  flags ($433 Tesla store count, $809 Meta FX effect) resolved as
+  corpus-real but absent from the receipts' saved evidence content
+  (dedup-stub interaction — an honest receipt-completeness footnote for
+  the ledger, NOT invented numbers). System total: 173.6K tokens
+  (all on uncovered/refusal paths; covered = free). Three-way report in
+  eval_out/baseline_report.json. Next: step 4 (blind judge) + step 5
+  (MEASUREMENTS doc + README claim).
+- 2026-12-15 (STEP 4 — the blind judge, released): judge =
+  **gemini-3.5-flash — a DIFFERENT model family from the answer-writer**
+  (the default gpt-oss-120b judge WROTE the answers; the repo's own
+  caution demands a cross-family judge — this satisfies it). Rubric
+  answer-quality-v1 VERBATIM (generate_answer_eval), identical JSON
+  contract, parse failure = None/judge_error never zeroed, blind (no arm
+  labels in the prompt), 1s pacing + one retry. 2-answer smoke passed
+  (A01/plain=5; A02/plain honest refusal=4 under R4 — the honesty rule
+  applied correctly). 60 answers grading in the background; grades land
+  in eval_out/baseline_grades.json.
+- 2026-12-15 (JUDGE PASS 1 — rate-limited, instrument hardened): the
+  free-tier Gemini RPM wall tripped mid-run (19 noctx + 20 system rows
+  judge_error; 20s retries kept re-tripping it). The 20 plain grades are
+  VALID and revealing: mean 3.85 -- 11 honest refusals all scored 4
+  under R4 (the honesty rule working), but THREE 1s under the
+  non-negotiables: A06 (dangling/uncited figure) and D01/D05 (the
+  rival's invented citation format -- "citation tags in prose without a
+  corresponding source" -- the format hallucination the smoke spotted,
+  now COSTING it rubric points). Instrument hardened: resumable (valid
+  grades carried forward), 15s pacing (~4 RPM), 60-180s backoff ladder,
+  incremental flush. Re-grading the remaining 39 in the background.
+- 2026-12-15 (JUDGE LANE ROTATION + SLUG TRAP): the resumed Gemini pass
+  proved the wall is a DAILY quota (5 attempts in 30 min, each burning
+  the full 60-180s backoff ladder). Lane rotated per repo doctrine:
+  judge = **NIM nvidia/nemotron-3.5-super-vl-120b-a12b** via the PROVEN
+  instrument (generate_answer_eval --grade; its key-by-host map already
+  knows the NIM endpoint) — still a different family from the
+  answer-writer. Gemini's 20 completed plain grades kept as a CROSS-CHECK
+  (two independent judges, 20 overlapping answers). First NIM pass
+  failed 60/60 — the slug `...-120b` 404s; the working id carries the
+  `-a12b` suffix (copy the slug from the config that works — the ADR-008
+  lesson again). Confirmed live with a 1-token probe (reasoning_tokens=20
+  on "OK" — it reasons even for trivial replies; the judge's 2000-token
+  cap + lenient score-extraction fallback handle it). Re-grading all 60
+  with the correct slug -> eval_out/battle_grades/.
+- 2026-12-15 (JUDGE PASS 4 — the reasoning-token ceiling): pass with the
+  correct slug graded 25/60 (all the refusal-honesty scores landed at 4
+  under R4) but 35 judge_error, ALL `JSONDecodeError char 0` = EMPTY
+  content — nemotron's reasoning burned the entire 2000-token judge cap
+  on long answers and returned nothing (the ADR-026 empty-draft failure
+  mode, now on the judge side). Fix: the judge cap is env-tunable —
+  `RAG_JUDGE_MAX_TOKENS` (default 2000 = the proven 2026-10-08 value;
+  reasoning-heavy judges run 6000). One-line change to
+  generate_answer_eval.py, default behavior unchanged. Re-grading all
+  60 with the raised cap.
+- 2026-12-15 (STEP 4 COMPLETE — 54/60 graded; the referee earned its
+  fee): blind means — noctx **2.19** (16/20 scored; the fabrication
+  answers judged accordingly, E02's 16-figure answer = 1), plain
+  **4.40** (perfect 4s on 11 honest refusals, 8 fives, ZERO 1s on this
+  judge — but Gemini's cross-check gave the SAME answers three 1s,
+  incl. A06: Gemini=1 vs NIM=5 — single-judge noise is real and
+  mechanical metrics remain the stable instruments), system **4.22**
+  (10 fives — most of any arm, incl. both multi-entity E01/E02 and
+  qualitative D01; 4 refusal 4s). The system's TWO 1s are both REAL
+  live-caught defects, exactly what the battle existed to surface:
+  **(1) B02 draft-internal arithmetic**: "automotive sales $20,630M +
+  regulatory credits $433M = $21,563M" — the components DON'T SUM
+  ($500M gap); certified by the audit; the 5 deterministic gates check
+  figures-vs-evidence but NOT a draft's own breakdown sums — a
+  draft-internal arithmetic gate is the improvement finding. **(2) C02
+  rendered-ledger fidelity**: prose cites [1][2] but the rendered
+  "Verified Sources Ledger" enumerates only entry 1 — the judge read
+  [2] as uncited-by-ledger and applied the non-negotiable cap; the
+  ledger-rebuild logged 2 indexes but the RENDERING under-lists — the
+  ledger_fidelity class, live again, on the rendering side. Judge
+  disagreement across families (Gemini 3.85 vs NIM 4.40 on plain) +
+  the A06 1-vs-5 split = the repo's single-judge caution vindicated.
+- 2026-12-15 (BOTH CATCHES FIXED + PROVEN LIVE, owner-directed):
+  **FIX 1 -- the 6th deterministic gate**: `gates_arithmetic.py` (NEW
+  module -- also the seed of the module split, GAP_ANALYSIS #9) --
+  draft-internal arithmetic: part-whole cues ("comprised the total",
+  "comprised of", ...) with >=2 components and a claimed total that
+  doesn't sum within the 0.5% house tolerance -> fail-closed BEFORE the
+  auditor. Conservative by design: "totaling"/"in total" EXCLUDED
+  (sum-vs-result ambiguity -- a documented declined cue). Wired into
+  fact_checker_guard after the XBRL gate. **FIX 2 -- served == certified**:
+  the certification return now carries `final_executive_report: draft` --
+  the ledger rebuild mutated a LOCAL variable, so the cache+receipt saw
+  the corrected text while the USER read the pre-rebuild draft (receipt
+  1056 vs served 975, run 64b46e85d009). Tests: 12 gate units + 3 guard
+  regressions (divergence + breakdown-reject + honest-sum-pass), all
+  offline. Suite: **492 passed, exit 0**. LIVE PROOF (fix-check re-run of
+  B02+C02): served == receipt byte-identical on both; C02's served ledger
+  now enumerates [1] AND [2] -- the exact defect closed. B02's new draft
+  did not reproduce the faulty breakdown (LLM variance), so the gate had
+  no lie to catch live; its firing is proven by the offline regression on
+  the captured sentence.

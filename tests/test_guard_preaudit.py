@@ -113,3 +113,56 @@ def test_guard_still_audits_clean_draft(_spy_auditor):
     assert upd["grounded"] is True
     assert upd["outcome"] == "vectorstore"
     assert _spy_auditor["n"] == 1, "in-range citations must reach the LLM auditor"
+
+
+# ================ the served answer IS the certified answer =================
+def test_certified_answer_carries_the_rebuilt_ledger(_spy_auditor):
+    """The 2026-12-15 divergence (run 64b46e85d009, live-caught by the
+    baseline battle's blind judge): the ledger rebuild mutated a LOCAL
+    `draft` -- the cache and the receipt carried the corrected text while
+    state["final_executive_report"] (what arun_query serves at result
+    line 3991) kept the PRE-rebuild draft. Measured: receipt 1056 chars
+    WITH the deterministic table vs served 975 chars with the model's own
+    under-enumerated ledger. Regression: the certification return carries
+    the rebuilt draft, so the user reads exactly what the receipt proves."""
+    import adaptive_rag as ar
+    draft = ("Apple reported net income of $1.0 million [1] and revenue of "
+             "$2.0 million [2].\n\n### Verified Sources Ledger\n\n"
+             "1. Apple | Apple_Q4_2023.pdf | Page 1 [1].")
+    upd = _run(ar.fact_checker_guard(_state(draft)))
+    assert upd["grounded"] is True
+    served = upd.get("final_executive_report") or ""
+    assert "| Footnote |" in served, (
+        "the served answer must carry the DETERMINISTIC ledger table "
+        "(pre-fix it kept the model's own under-enumerated ledger)")
+    assert "\u30101\u3011" in served and "\u30102\u3011" in served, (
+        "the rebuilt ledger enumerates BOTH cited indexes")
+
+
+# ==================== 6th gate: draft-internal arithmetic ===================
+def test_breakdown_arithmetic_rejects_a_non_summing_total(_spy_auditor):
+    """The 2026-12-15 live catch (B02, certified): 'sales $20,630M + credits
+    $433M comprised the total $21,563M' -- components DO NOT SUM ($500M
+    gap) and every evidence-facing gate passed (each figure IS in the
+    evidence). The 6th gate rejects the draft BEFORE the auditor."""
+    import adaptive_rag as ar
+    draft = ("Automotive sales of $20,630 million plus automotive regulatory "
+             "credits of $433 million comprised the total automotive revenue "
+             "of $21,563 million in Q4 2023 [1].")
+    upd = _run(ar.fact_checker_guard(_state(draft)))
+    assert upd["grounded"] is False
+    assert upd["outcome"] == "unverified_system"
+    assert upd["breakdown_issues"][0]["gap_pct"] > 2.0
+    assert _spy_auditor["n"] == 0, (
+        "the arithmetic lie must be rejected BEFORE a single audit token")
+
+
+def test_breakdown_arithmetic_passes_an_honest_sum(_spy_auditor):
+    import adaptive_rag as ar
+    draft = ("Automotive sales of $21,130 million plus automotive regulatory "
+             "credits of $433 million comprised the total automotive revenue "
+             "of $21,563 million in Q4 2023 [1].")
+    upd = _run(ar.fact_checker_guard(_state(draft)))
+    assert upd["grounded"] is True
+    assert upd["outcome"] == "vectorstore"
+    assert _spy_auditor["n"] == 1, "an honest breakdown reaches the auditor"
