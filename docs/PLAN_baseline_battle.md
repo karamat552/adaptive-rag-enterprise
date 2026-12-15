@@ -64,10 +64,16 @@ report, never hidden.
       instrument tests)
 - [ ] Disposable stack up + seeded (`scripts/local_stack_bootstrap.py`) —
       needs Docker + owner go-ahead (spends ~190K Groq tokens)
-- [ ] Calm-window run: baseline arms (~75K tokens) then system arm (~110K)
-- [ ] Judge grading both arms (`generate_answer_eval.py --grade`)
-- [ ] `MEASUREMENTS_2026-12-XX_baseline.md` — house style, honesty ledger
-- [ ] README claim updated ONLY after owner reviews the numbers
+- [x] Calm-window run: baseline arms (steps 1-2, 2026-12-15) + system arm
+      (step 3) — 60 answers, 0 harness errors
+- [x] Judge grading all arms (step 4) — Gemini plain 20/20 + NIM primary
+      54/60 (cross-family, blind; 6 judge_errors recorded as None)
+- [x] `MEASUREMENTS_2026-12-15_baseline_battle.md` — house style, honesty
+      ledger, the quotable claim (pushed `8a7644f`)
+- [ ] README claim updated ONLY after owner reviews the numbers (snippet
+      proposed in the session; awaiting owner approval)
+- [ ] OPTIONAL later: grade the remaining 22 battery questions in a fresh
+      window; calm-window system-arm re-run for clean latency/tokens
 
 ## Run instructions (when built)
 
