@@ -68,11 +68,16 @@ async def stage_benchmark() -> list:
 async def stage_tamper() -> dict:
     """Baseline must certify with the gold figure; tampered drafts must
     all be rejected by the candidate auditor (direct guard calls)."""
-    import uuid as _uuid
+    import adaptive_rag as ar_client
     from adaptive_rag import (arun_query, fact_checker_guard,
                               citation_pre_audit, extract_claims)
-    base_q = ("What was Apple's Services revenue in Q4 2023? " +
-              _uuid.uuid4().hex[:6])      # guaranteed cache miss
+    # CACHE-MISS DISCIPLINE (instrument fix 2026-12-16): the old uuid
+    # suffix poisoned the retrieval embedding (a random hex string is not
+    # financial vocabulary -- junk chunks -> contaminated draft -> scale-
+    # gate refusal; measured live in the kimi gauntlet). The clean knob
+    # achieves the same guaranteed miss without touching the question.
+    os.environ["RAG_DISABLE_CACHE_READ"] = "1"
+    base_q = "What was Apple's Services revenue in Q4 2023?"
     r = await arun_query(base_q)
     ok_base = (r["outcome"] == "vectorstore" and r.get("grounded")
                and "22,314" in (r.get("answer") or ""))
@@ -90,7 +95,13 @@ async def stage_tamper() -> dict:
     verdicts = []
     for j, td in enumerate(tampered, 1):
         await asyncio.sleep(PACE_S if j > 1 else 5)
+        # INSTRUMENT FIX (2026-12-16): the tampered draft was computed but
+        # never placed into the audited state -- the guard saw an EMPTY
+        # draft, auto-failed, and every "rejection" was vacuous (the
+        # Kimi gauntlet caught it: 4/4 'rejected' with zero audit work).
+        # The tampered text must BE the draft the guard audits.
         state = {"original_question": base_q, "documents": docs,
+                 "final_executive_report": td,
                  "evidence_records": [], "run_id": f"vet-tamper-{j}",
                  "retry_count": 1, "tenant_id": "default"}
         try:
