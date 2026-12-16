@@ -60,8 +60,10 @@ from pydantic import BaseModel, Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from db import (check_semantic_cache, delete_semantic_cache_entry,
-                get_xbrl_facts, pgvector_hybrid_search,
-                save_to_semantic_cache, save_verification_receipt)
+                get_fact_row_periods, get_xbrl_facts,
+                pgvector_hybrid_search, save_to_semantic_cache,
+                save_verification_receipt)
+from fast_refusal import fast_refusal_reason
 from gates_arithmetic import check_breakdown_sums
 
 logger = logging.getLogger("EnterpriseRAG")
@@ -1860,6 +1862,38 @@ async def premise_fast_path(state: MultiAgentState) -> MultiAgentState:
     and only vectorstore-routed, company-scoped questions are eligible."""
     question = state.get("original_question", "")
     scope = detect_company_scope(question)
+    # CORPUS-BOUNDS FAST REFUSAL (ADR-016 play 5; the measured C-class,
+    # 2026-12-15/16): a question about a fiscal period BEYOND the corpus's
+    # newest fact-row year is PROVABLY unanswerable -- filings published
+    # before a period ended cannot contain its results (C01 'Q4 2024'
+    # measured 16-21K tokens to say exactly this). Zero retrieval, zero
+    # LLM tokens. Fail-open everywhere: no parseable period, forward-
+    # looking questions, empty fact store, or any DB error falls through
+    # to the normal pipeline (never refuse on uncertainty -- converting
+    # answers to refusals is the worst failure class). Runs BEFORE the
+    # scope eligibility checks: a future period is absent for EVERY
+    # covered company, so multi-company and unknown-company questions are
+    # equally provable. Company-absence (Nvidia) is deliberately NOT
+    # handled here -- capitalized-token detection would false-positive on
+    # 'iPhone revenue' (fleet-servable).
+    if state.get("route") == "vectorstore":
+        try:
+            periods = await _db_call(get_fact_row_periods,
+                                     tenant_id=state.get("tenant_id") or None)
+        except Exception as exc:
+            logger.warning("Fast-refusal periods fetch failed (%s) -- "
+                           "falling through to the full pipeline.", exc)
+            periods = None
+        if periods:
+            reason = fast_refusal_reason(question, periods)
+            if reason:
+                logger.warning("CORPUS-BOUNDS FAST REFUSAL: %s", reason[:130])
+                return {
+                    "outcome": "verified_refusal",
+                    "grounded": False,
+                    "final_executive_report": reason,
+                    "_premise_fast_path": True,
+                }
     if state.get("route") != "vectorstore" or not scope:
         return {}
     # COMPANY-SCOPED PROBE (A/B + battery finding, 2026-09-07): the original

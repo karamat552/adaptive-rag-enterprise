@@ -1411,6 +1411,27 @@ def verify_fact_rows(tenant_id: Optional[str] = None) -> Dict[str, Any]:
     return report
 
 
+def get_fact_row_periods(tenant_id: Optional[str] = None) -> List[str]:
+    """Distinct fact-row periods (e.g. ["Q4-2022", "Q4-2023"]) — the fact
+    store's data-coverage vocabulary, used by the corpus-bounds fast
+    refusal (fast_refusal.py) to prove a question's period is beyond the
+    corpus. Read-only, tenant-scoped, tiny (DISTINCT on a small table)."""
+    cfg = get_settings()
+    tid = tenant_id or cfg.default_tenant
+    sql = ("SELECT DISTINCT period FROM fact_rows "
+           "WHERE tenant_id=%s AND period IS NOT NULL "
+           "AND corpus_epoch=(SELECT epoch FROM corpus_state WHERE id=1) "
+           "ORDER BY 1;")
+
+    def _run():
+        with get_db_connection(tenant_id=tid) as conn, \
+                conn.cursor() as cur:
+            cur.execute(sql, (tid,))
+            return [r[0] for r in cur.fetchall()]
+
+    return _db_retry()(_run)
+
+
 def get_fact_rows(company: Optional[str] = None,
                   metric_key: Optional[str] = None,
                   period: Optional[str] = None,

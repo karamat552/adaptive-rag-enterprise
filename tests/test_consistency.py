@@ -781,8 +781,11 @@ def test_premise_fast_path_company_scoped_probe():
 
 
 def test_premise_fast_path_multi_company_ineligible():
-    """Comparison questions cite multiple companies — the other company's
-    corpus may support them, so they never fast-path."""
+    """Comparison questions cite multiple companies - the other company's
+    corpus may support them, so they never fast-path WITHIN coverage.
+    (Contract updated 2026-12-16: the corpus-bounds check runs one tiny
+    periods fetch BEFORE the eligibility check, so a future period is
+    provably absent for EVERY company -- see the next test.)"""
     import asyncio
     import adaptive_rag as ar
 
@@ -799,7 +802,28 @@ def test_premise_fast_path_multi_company_ineligible():
     with mock.patch.object(ar, "_db_call", _fake_db):
         upd = asyncio.run(ar.premise_fast_path(state))
     assert upd == {}, "multi-company questions must fall through"
-    assert called["n"] == 0
+    assert called["n"] == 1, "exactly the corpus-bounds periods fetch"
+
+
+def test_premise_fast_path_multi_company_future_period_refuses():
+    """The corpus-bounds extension (2026-12-16): a future period is
+    provably absent for EVERY covered company, so a multi-company
+    question beyond coverage fast-refuses without the pipeline
+    (measured: the C-class refusals cost 11-30K tokens each)."""
+    import asyncio
+    import adaptive_rag as ar
+
+    async def _fake_db(fn, *args, **kwargs):
+        return ["Q4-2022", "Q4-2023"]
+
+    import unittest.mock as mock
+    state = {"original_question":
+             "Compare Apple and Meta revenue in Q4 2024?",
+             "route": "vectorstore", "run_id": "t", "tenant_id": "default"}
+    with mock.patch.object(ar, "_db_call", _fake_db):
+        upd = asyncio.run(ar.premise_fast_path(state))
+    assert upd["outcome"] == "verified_refusal"
+    assert "2024" in upd["final_executive_report"]
 
 
 @pytest.mark.live
