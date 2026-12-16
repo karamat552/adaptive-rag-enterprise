@@ -379,6 +379,13 @@ _MODEL_ENDPOINT_ROUTES: Dict[str, Tuple[str, str]] = {
     # newer 120B-class generation, probed 200 with a real completion.
     "nvidia/nemotron-3.5-super-vl-120b-a12b":
         ("https://integrate.api.nvidia.com/v1", "NIM_API_KEY"),
+    # AUDIT-CANDIDATE ROUTES (2026-12-16, the maker/checker-split search):
+    # probed live (deployable + strict-JSON + no-training NIM hosting);
+    # pending the ADR-012 vetting gauntlet before ANY stage assignment.
+    "moonshotai/kimi-k3.1-pro":
+        ("https://integrate.api.nvidia.com/v1", "NIM_API_KEY"),
+    "minimaxai/minimax-m3.1-flash":
+        ("https://integrate.api.nvidia.com/v1", "NIM_API_KEY"),
 }
 
 
