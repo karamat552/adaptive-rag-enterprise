@@ -124,6 +124,18 @@ report, never hidden.
   fetch now precedes eligibility). Suite green (505 passed). Commit
   d7a215a. Next levers (measured): contradiction-scoping (sprint 2),
   evidence assembly (sprint 3), corpus expansion (sprint 4).
+- 2026-12-16 (SPRINT 2 SHIPPED — the sharpen retry default-OFF, ADR-007
+  amendment): RAG_CONTRADICTION_SHARPEN (default 0 = surface directly;
+  1 = restore the ADR-007 retry). A/B on the 6 contradicted fleet
+  questions: -18.8% tokens (the skipped extraction pass, -4.5K each);
+  the retry NEVER converted in any logged instance (8+, two days —
+  identical contradictions re-detected every time); outcome flips in the
+  A/B are draft-sampling variance (same flip rate between same-config
+  runs) — honestly documented. Surface-don't-average untouched; suite
+  507 passed exit 0; ADR-007 amendment appended to the ledger; commits
+  946bce1 (flag) + cb7094a (default flip + amendment). Remaining levers:
+  sprint 3 (evidence assembly — the writer's 12.7K input), sprint 4
+  (corpus expansion).
 
 ## Run instructions (when built)
 
