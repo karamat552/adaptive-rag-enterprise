@@ -74,6 +74,46 @@ report, never hidden.
       proposed in the session; awaiting owner approval)
 - [ ] OPTIONAL later: grade the remaining 22 battery questions in a fresh
       window; calm-window system-arm re-run for clean latency/tokens
+- [ ] DAY 2 (2026-12-16, owner-directed — IN PROGRESS): the remaining 22
+      questions — A04 A05 A08 A09 A10 A12 A13 A14 A16 A18 B01 B04 B05 B06
+      C03 C06 D02 D03 D04 D06 E03 E04 — all three arms + judge, on the
+      CURRENT code (the 6th gate + served==certified live). Composition:
+      15 covered (7 exact + 6 alias + 2 multi-entity — ALL FastPath-
+      eligible), 5 uncovered (B06 + D02/D03/D04/D06), 2 wrong (C03 bare-Q4;
+      C06 Meta EPS — corpus-answerable 5.33 but XBRL-disconfirmed: the
+      interesting edge). Expected finds: the 6th gate's first live at-bats;
+      judge arbitration on C06. Scoreboard will then cover the FULL 42.
+- 2026-12-16 (DAY 2 — steps 1-3 complete, judge running): rivals — plain
+  answered 17/22 (**recall 10/15 covered = 67%**, day-to-day retrieval
+  variance: alias 5/6 today vs 0/3 yesterday; refused B04/B05 which are
+  COVERED reconciled metrics; first plain fabrication event, D03; gold
+  10/10 when answered), noctx answered 22/22 with **137 more fabricated
+  figures (D06 alone: 31)** — running total 225. **System: 15/15 covered
+  at 0 tokens (FastPath lifetime 25/25), E03/E04 multi-entity served at
+  0 tokens (the rival refused both), 0 fabrications across all 22**;
+  uncovered 3/5 certified (B06, C06-corpus, D03), 4 honest refusals
+  (D02 quota-weather marathon 248s fail-closed; D04/D06 XBRL-gate
+  rejections of misattributed figures; C03 the AUDITOR's column-
+  forensics rejection: "the Q4 2023 values are in the fourth column" —
+  a showcase refusal). 6th gate: no part-whole cues fired (no at-bat);
+  served==certified held throughout. System day-2 tokens ~163K. Judge
+  re-grading the FULL 126 rows (uniform instrument pass) in background.
+- 2026-12-16 (DAY 2 COMPLETE — THE FULL 42 CLOSED): judge pass graded
+  114/126 (12 errors = None, incl. A06 failing in ALL THREE arms — the
+  question itself spirals the reasoning judge; B02/system judge_error
+  this pass after its pass-4 "1"; C02/system "4 honest refusal" this
+  pass — same answers, same model, different passes: judge variance
+  now quantified three ways). **FINAL FULL-42 SCOREBOARD** — noctx:
+  answered 42/42, gold 11/25, **225 fabrications**, 0/6 wrong-class
+  refusals, blind mean 2.03 {1:4, 2:30, 4:1, 5:1}; plain: answered 26/42,
+  recall 56%, gold 14/14, 1 fabrication, blind mean 4.49 {4:20, 5:19,
+  zero 1s}; **system: answered 34/42, recall 25/25 = 100% at 0 tokens
+  each, gold 25/25, 0 true fabrications, 6/6 wrong-class behaviors
+  correct, blind mean 4.69 with 27 fives and ZERO 1s** (C06 Meta-EPS
+  edge scored 5 — corpus-grounded service vindicated; the C03 audit
+  column-forensics refusal recorded as a showcase). Addendum appended
+  to MEASUREMENTS_2026-12-15_baseline_battle.md. Token spend day 2:
+  ~87K rivals + ~163K system + judge on NIM credits.
 
 ## Run instructions (when built)
 

@@ -154,3 +154,77 @@ C02 answer **1/5**. Both were real:
 > cryptographic receipt. A blind judge from a different AI family then
 > caught two subtle defects in my own certified answers; both were fixed
 > and regression-locked the same day (492 tests, exit 0).
+
+---
+
+# ADDENDUM 2026-12-16 — THE FULL 42 (day 2: the remaining 22 questions)
+
+The remaining 22 battery questions (A04 A05 A08 A09 A10 A12 A13 A14 A16
+A18 B01 B04 B05 B06 C03 C06 D02 D03 D04 D06 E03 E04) ran the same three
+arms on the CURRENT code (the 6th arithmetic gate + served==certified
+live), then one uniform judge pass over ALL 126 answers (so every score
+in this section comes from a single instrument pass — the day-1 mixed
+passes are superseded for scoring purposes and kept as cross-checks).
+
+## The full-42 scoreboard (mechanical, Wilson-free point values; intervals in baseline_report.json)
+
+| Metric | noctx | plain | system |
+|---|---|---|---|
+| Answered | 42/42 | 26/42 | 34/42 |
+| recall@answerable (25 covered) | 1.0 (fake confidence) | 0.56 | **1.00** |
+| gold accuracy (answered only) | 0.44 (11/25) | 1.00 (14/14) | **1.00 (25/25)** |
+| Fabricated figures | **225 events / 40 answers** | 1 event | **0 true** (2 receipt-completeness flags, resolved) |
+| Wrong-class behaviors correct | 0/6 | 5/6 | **6/6** |
+| Tokens | 26,755 | 87,419 | 317,002 |
+| p50 latency (answered) | 6.7 s | 10.1 s | 9.1 s |
+
+## The full-42 blind judge (one uniform pass, 114/126 scored)
+
+| Arm | Mean | Distribution | Notes |
+|---|---|---|---|
+| noctx | **2.03** | {1:4, 2:30, 4:1, 5:1} | 34 of 36 scored answers rated 1-2 |
+| plain | **4.49** | {4:20, 5:19}, zero 1s | 16 refusals all scored 4 (honesty rewarded) |
+| system | **4.69** | {4:12, **5:27**}, zero 1s | **27 perfect scores — the most of any arm**; all 8 refusals scored 4 |
+
+## Day-2 specifics worth keeping
+
+- **FastPath lifetime: 25/25 covered questions at 0 tokens** — including
+  B04/B05 (operating income, R&D) that the plain arm REFUSED, and the
+  alias-phrasing class (5/6 answered by the rival today vs 0/3 yesterday
+  — day-to-day retrieval variance in the plain arm is real and now
+  measured across both days).
+- **The C03 showcase refusal**: asked "Apple's revenue in Q4?" (no year),
+  the draft misattributed first-column (FY-2020) figures to Q4-2023 and
+  the AUDITOR caught it with column forensics: "the source tables contain
+  multiple year columns; the Q4 2023 values are in the fourth column" —
+  refused, receipted.
+- **D04/D06**: the XBRL gate rejected misattributed figures (Meta 25,959
+  vs 40,111; Tesla 15,000 vs 7,928) — fail-closed, receipted.
+- **C06 (Meta EPS)**: the corpus-answerable-but-XBRL-disconfirmed edge —
+  the system certified the corpus figure and the blind judge scored it
+  **5/5**. The arbitration question resolved in favor of corpus-grounded
+  service.
+- **The 6th gate**: no live at-bat across the 7 fleet certifications (no
+  draft emitted a part-whole breakdown) — its firing remains proven by
+  the offline regression on the captured B02 sentence.
+- **Judge variance, quantified**: the same answers, same judge model,
+  re-scored across passes — B02/system: 1 (pass 4) → judge_error (final
+  pass); C02/system: 1 (pass 4) → 4 (final pass, "honest refusal");
+  A06: 1 vs 5 across judge FAMILIES. Every pass is recorded; the
+  mechanical metrics are the primary instruments, judge scores are
+  supporting color. 12 judge_errors recorded as None, never zeroed.
+
+## The full-42 quotable claim
+
+> On all 42 pre-registered SEC-filing questions with the identical AI
+> brain: an unaided model fabricated 225 numbers and refused nothing;
+> a standard RAG chatbot fabricated 1 but could find only 56% of the
+> answers; my verification-first system found 100%, answered 25/25
+> gold-correctly — every covered question at zero tokens via the
+> deterministic fact store — fabricated zero, handled every impossible
+> question correctly (refusing where data was absent, answering where
+> the corpus supported it), and put a cryptographic receipt on every
+> answer. A blind judge from a different AI family scored it 4.69/5
+> with 27 perfect scores and zero failing grades — and its two earlier
+> catches of my own system were fixed and regression-locked the same
+> day.
