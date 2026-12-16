@@ -1161,3 +1161,36 @@ blank-env parity, the split-not-swap, the provider-defaults fallback, the
 openai_compatible fail-loud, behavioral + source wiring pins, the NIM
 route's endpoint/key/fail-closed, fleet-models immunity, the health
 report's honest pin state).
+
+
+---
+
+## ADR-007 AMENDMENT (2026-12-16): the contradiction-sharpen retry is default-OFF
+
+**Origin:** the baseline battle (MEASUREMENTS_2026-12-15, 42 questions,
+3 arms, blind cross-family judge) measured the ADR-007 sharpen retry
+never converting. Across EVERY logged instance (8+ across two days and
+multiple providers), the sharpened re-retrieval returned the same chunks
+and re-detected IDENTICAL contradictions -- the retry cost one full
+extraction pass (~4.5K tokens, 30-60s) per contradicted question and
+changed nothing. The A/B (6 contradicted questions, sharpen OFF vs the
+sharpen-ON battle rows): -18.8% tokens on the slice; outcome flips
+observed in both directions are draft-sampling variance (the same flip
+rate appears between same-config runs), not the flag.
+
+**Decision:** RAG_CONTRADICTION_SHARPEN (default **0** = surface
+contradictions directly to synthesis; **1** restores the ADR-007 bounded
+re-retrieval). The surface-don't-average contract is UNCHANGED either
+way: contradictions ride to synthesis as the CONSISTENCY ALERT, both
+figures always shown, never averaged, and all five gates + the audit
+still verify every certified answer. Also shipped this day (same
+measurement program): gates_arithmetic.py (the 6th gate -- draft-
+internal breakdown sums, born from the judge's B02 catch) and the
+served==certified fix (the ledger rebuild now reaches the user -- the
+receipt and the served prose are byte-identical). The cost levers and
+their A/B protocol follow ADR-015's rule: measured delta or it doesn't
+ship.
+**Gates:** tests/test_contradictions.py (routing: default surfaces
+directly; flag ON restores the retry), the battle A/B artifacts
+(eval_out/sharpen_ab/), suite 507 passed exit 0. Commit 946bce1 (the
+flag), this amendment (the default flip).

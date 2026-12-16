@@ -190,17 +190,45 @@ def test_cross_check_degraded_fleet_skips():
 
 
 def test_route_after_cross_check_bounded_retry():
+    """The ADR-007 behavior, behind its flag (default OFF since the
+    2026-12-16 measurement: the retry never converted)."""
+    import pytest as _pytest
     from adaptive_rag import route_after_cross_check
     contr = [{"family": "revenue", "company": "apple", "period": "Q4-2023",
               "unit": "$", "values": [1, 2], "rel_gap": 0.4, "contexts": []}]
-    # First sighting -> sharpen
+    monkeypatch = _pytest.MonkeyPatch()
+    monkeypatch.setattr(route_after_cross_check.__globals__["get_settings"](),
+                        "contradiction_sharpen", True)
+    try:
+        # First sighting -> sharpen (with the flag explicitly ON)
+        assert route_after_cross_check(
+            _mk_state(contradictions=contr, contradiction_retry=0)) == "sharpen"
+        # Retry already spent -> synthesis (surface, don't loop)
+        assert route_after_cross_check(
+            _mk_state(contradictions=contr, contradiction_retry=1)) == "csuite_synth"
+        # No contradictions -> straight to synthesis
+        assert route_after_cross_check(_mk_state()) == "csuite_synth"
+    finally:
+        monkeypatch.undo()
+
+
+def test_route_after_cross_check_sharpen_kill_switch(monkeypatch):
+    """Default OFF (the 2026-12-16 measurement: the retry never converted
+    -- identical contradictions re-detected after every sharpen, one full
+    extraction pass wasted per contradicted question). First sighting
+    routes STRAIGHT to synthesis (the conflict is surfaced, never
+    averaged); RAG_CONTRADICTION_SHARPEN=1 restores the ADR-007 retry."""
+    import adaptive_rag as ar
+    from adaptive_rag import route_after_cross_check
+    contr = [{"family": "revenue", "company": "apple", "period": "Q4-2023",
+              "unit": "$", "values": [1, 2], "rel_gap": 0.4, "contexts": []}]
+    # Default (flag OFF): first sighting -> synthesis, surface directly
+    assert route_after_cross_check(
+        _mk_state(contradictions=contr, contradiction_retry=0)) == "csuite_synth"
+    # Flag ON: the ADR-007 bounded retry is restored
+    monkeypatch.setattr(ar.get_settings(), "contradiction_sharpen", True)
     assert route_after_cross_check(
         _mk_state(contradictions=contr, contradiction_retry=0)) == "sharpen"
-    # Retry already spent -> synthesis (surface, don't loop)
-    assert route_after_cross_check(
-        _mk_state(contradictions=contr, contradiction_retry=1)) == "csuite_synth"
-    # No contradictions -> straight to synthesis
-    assert route_after_cross_check(_mk_state()) == "csuite_synth"
 
 
 # ============================== synthesis contract ========================

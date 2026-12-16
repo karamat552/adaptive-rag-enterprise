@@ -112,6 +112,16 @@ class RagSettings(BaseSettings):
     multi_query: int = 1
     multi_query_count: int = 3          # paraphrases per search (incl. original)
 
+    # The contradiction-sharpen retry (ADR-007's ONE bounded re-retrieval).
+    # Default OFF (measured 2026-12-16, ADR-007 amendment): across every
+    # logged instance the sharpen re-detected IDENTICAL contradictions
+    # (the sharpened query returned the same chunks) and NEVER converted
+    # -- it cost one full extraction pass (~4.5K tokens, 30-60s) per
+    # contradicted question. RAG_CONTRADICTION_SHARPEN=1 restores it.
+    # The surface-don't-average contract (surfaced to synthesis, never
+    # averaged, gates still verify) is untouched either way.
+    contradiction_sharpen: bool = False
+
     llm_timeout_s: float = 45.0
     db_timeout_s: float = 20.0
     max_retries: int = 2
@@ -3927,9 +3937,16 @@ def route_after_rewrite(state: MultiAgentState) -> str:
 
 def route_after_cross_check(state: MultiAgentState) -> str:
     """Phase C gate: a first-time contradiction triggers ONE bounded
-    re-retrieval; a survived conflict (or none) proceeds to synthesis."""
+    re-retrieval; a survived conflict (or none) proceeds to synthesis.
+
+    RAG_CONTRADICTION_SHARPEN=0 skips the re-retrieval and surfaces the
+    conflict directly to synthesis (the CONSISTENCY ALERT contract is
+    untouched -- surfaced, never averaged). The battle measured the
+    retry never converting: identical contradictions re-detected after
+    every sharpen, doubling fleet extraction tokens (2026-12-15/16)."""
     if (state.get("contradictions")
-            and state.get("contradiction_retry", 0) == 0):
+            and state.get("contradiction_retry", 0) == 0
+            and get_settings().contradiction_sharpen):
         return "sharpen"
     return "csuite_synth"
 
