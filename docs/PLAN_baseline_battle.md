@@ -114,6 +114,16 @@ report, never hidden.
   column-forensics refusal recorded as a showcase). Addendum appended
   to MEASUREMENTS_2026-12-15_baseline_battle.md. Token spend day 2:
   ~87K rivals + ~163K system + judge on NIM credits.
+- 2026-12-16 (SPRINT 1 SHIPPED -- the corpus-bounds fast refusal,
+  live-proven): `fast_refusal.py` (NEW module, split seed #3) + db.
+  get_fact_row_periods + premise_fast_path wiring. **C01 live A/B:
+  16,275 tok / 44.5s -> 771 tok / 8.7s (-95%)**, the refusal still
+  naming its true cause (the 771 = the router call; the refusal itself
+  is 0-LLM). C02 control unchanged (pipeline honest-absence). Tests: 13
+  module/node units + the multi-company contract updated (one periods
+  fetch now precedes eligibility). Suite green (505 passed). Commit
+  d7a215a. Next levers (measured): contradiction-scoping (sprint 2),
+  evidence assembly (sprint 3), corpus expansion (sprint 4).
 
 ## Run instructions (when built)
 
