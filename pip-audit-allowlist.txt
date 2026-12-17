@@ -8,3 +8,15 @@
 # entire 2026-10 pillow CVE flood: the waiver block that lived here is
 # RETIRED), filelock 4.2.4 + opentelemetry-api 1.45.1 + certifi 2026.10.23
 # patched the rest. pip-audit -r requirements.lock --no-deps: CLEAN.
+# --- 2026-12-16: orjson memory-safety advisories -- NO fixed release ------
+# orjson 3.13.0 is the NEWEST release and is affected (3.10.6 through
+# 3.13.0); no clean version exists anywhere (3.10.5 trades these for
+# PYSEC-2026-107 + two of the same four). orjson is TRANSITIVE here
+# (chromadb, langsmith, langgraph-sdk) -- this codebase never imports it;
+# the exposure is SDK-internal JSON parsing of pipeline-owned structures,
+# not attacker-controlled dumps. Watch item: bump orjson + remove these
+# four entries the moment upstream ships the fix.
+PYSEC-2026-4403  # reason: hash-collision key confusion in orjson.loads -- no fixed release (3.13.0 newest, affected); transitive-only, SDK-internal parsing
+PYSEC-2026-4404  # reason: orjson.dumps heap overflow on list/tuple strings -- no fixed release (3.13.0 newest, affected); transitive-only, no attacker-controlled dump input
+PYSEC-2026-4405  # reason: use-after-free on released memoryview in orjson.loads -- no fixed release (3.13.0 newest, affected); transitive-only
+PYSEC-2026-4406  # reason: nested-array buffer corruption, affects 3.10.6-3.13.0 -- no fixed release; transitive-only
