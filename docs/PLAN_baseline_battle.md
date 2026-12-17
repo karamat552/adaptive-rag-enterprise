@@ -143,6 +143,20 @@ report, never hidden.
   (candidate B) queued behind it. PASS -> the ADR-026 maker/checker
   split activates via RAG_AUDIT_MODEL (one config line) + the README
   one-liner reflects the final configuration.
+- 2026-12-17 (KIMI DISQUALIFIED — latency/availability, not quality):
+  the gauntlet FAIL was dominated by NIM 503s on the kimi endpoint
+  (bench-1, tamper baseline, tamper-1, tamper-4 all "Auditor failure ->
+  UNGROUNDED" -> refusals); the ONE audit that ran (tamper-2) rejected a
+  degenerate draft with a substantive, correct reason (a good sign, n=1).
+  The post-gauntlet probe: kimi needs 35.9s/53.1s to say "OK" — against
+  the 45s audit timeout, a real verdict cannot land. **An auditor that
+  slow+flaky on the PINNED seat (no failover) = refusal sweeps.**
+  DISQUALIFIED on latency/availability; report archived
+  (vet_exec_report_kimi.json). MiniMax gauntlet (candidate B) launched —
+  probe showed 6.1s/1.4s. If MiniMax also 503s/flakes, the conclusion
+  generalizes: NIM third-party capacity cannot hold the pinned audit
+  seat -> the sampled cross-family audit (off-critical-path, best-
+  effort) becomes the fallback recommendation.
   live /health confirmed writer==auditor (both gpt-oss-120b). The NVIDIA
   catalog scan (33 deployable) + the trap probe (a figure "verified"
   against a table never shown) found: nemotron-3-ultra-550b played along
