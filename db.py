@@ -696,6 +696,29 @@ MIGRATIONS: Tuple[Migration, ...] = (
         "ALTER TABLE verification_receipts "
         "ADD COLUMN IF NOT EXISTS prompt_sha256 VARCHAR(64);",
     )),
+    Migration("010", "sampled cross-family audit ledger (the maker/checker watchtower)", (
+        """CREATE TABLE IF NOT EXISTS cross_family_audits (
+            id BIGSERIAL PRIMARY KEY,
+            run_id VARCHAR(64) NOT NULL,
+            question TEXT,
+            judge_model VARCHAR(80) NOT NULL,
+            judge_grounded BOOLEAN,
+            agreement VARCHAR(24) NOT NULL,
+            judge_explanation TEXT,
+            tenant_id VARCHAR(50) NOT NULL DEFAULT 'default',
+            created_at TIMESTAMPTZ DEFAULT now()
+        );""",
+        "CREATE INDEX IF NOT EXISTS idx_cfa_agreement "
+        "ON cross_family_audits (tenant_id, agreement, created_at);",
+        "ALTER TABLE cross_family_audits ENABLE ROW LEVEL SECURITY;",
+        "ALTER TABLE cross_family_audits FORCE ROW LEVEL SECURITY;",
+        "DROP POLICY IF EXISTS tenant_isolation ON cross_family_audits;",
+        """CREATE POLICY tenant_isolation ON cross_family_audits
+               USING      (current_setting('app.rls_bypass', true) = 'on'
+                           OR tenant_id = COALESCE(current_setting('app.tenant_id', true), '__unbound__'))
+               WITH CHECK (current_setting('app.rls_bypass', true) = 'on'
+                           OR tenant_id = current_setting('app.tenant_id', true));""",
+    )),
 )
 
 
@@ -1633,6 +1656,39 @@ def get_verification_receipt(run_id: str,
     out = dict(row)
     out["created_at"] = out["created_at"].isoformat() if out.get("created_at") else None
     return out
+
+
+def save_cross_family_audit(run_id: str, question: str, judge_model: str,
+                            judge_grounded: Optional[bool],
+                            agreement: str, judge_explanation: str,
+                            tenant_id: Optional[str] = None) -> None:
+    """Persists one sampled cross-family audit record (the watchtower's
+    log). Admin identity: the sampled auditor is an OPERATOR instrument,
+    not a serving path; fail-open by contract (the caller never lets this
+    break serving)."""
+    with admin_connection() as conn, conn.cursor() as cur:
+        cur.execute(
+            "INSERT INTO cross_family_audits (run_id, question, judge_model, "
+            "judge_grounded, agreement, judge_explanation, tenant_id) "
+            "VALUES (%s, %s, %s, %s, %s, %s, %s);",
+            (run_id, question, judge_model, judge_grounded, agreement,
+             judge_explanation, tenant_id or get_settings().default_tenant))
+
+
+def get_cross_family_disagreements(tenant_id: Optional[str] = None,
+                                   limit: int = 50) -> List[Dict[str, Any]]:
+    """The operator's view: recent cross-family DISAGREEMENTS (the whole
+    point of the watchtower -- the cases where the second family flags
+    what the same-model auditor certified)."""
+    cfg = get_settings()
+    tid = tenant_id or cfg.default_tenant
+    with admin_connection() as conn, conn.cursor() as cur:
+        cur.execute(
+            "SELECT run_id, question, judge_model, judge_grounded, "
+            "judge_explanation, created_at FROM cross_family_audits "
+            "WHERE tenant_id=%s AND agreement='disagree' "
+            "ORDER BY created_at DESC LIMIT %s;", (tid, limit))
+        return [dict(r) for r in cur.fetchall()]
 
 
 def verify_bundle_core(receipt: Dict[str, Any], claims: List[Dict[str, Any]],

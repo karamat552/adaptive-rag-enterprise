@@ -3563,6 +3563,27 @@ NOTE: percentages quoted from the source table's '% Change' column are VERBATIM 
         except Exception as receipt_err:
             logger.warning("Receipt save skipped (non-fatal): %s", receipt_err)
 
+        # SAMPLED CROSS-FAMILY AUDIT (the maker/checker watchtower):
+        # every Nth certified answer is re-checked by a DIFFERENT model
+        # family in a BACKGROUND task -- never blocks serving, never
+        # changes a verdict, fail-open everywhere. The battle proved the
+        # same-model auditor misses cross-family-catchable defects (B02
+        # arithmetic, C02 ledger, both judge-caught 2026-12-15); this
+        # watches that gap continuously. Deterministic run-id sampling
+        # (RAG_CROSS_FAMILY_SAMPLE_EVERY, default 5; 0 = off).
+        try:
+            import cross_family_audit as cfa
+            if cfa.should_sample(state.get("run_id") or "-"):
+                _loop = asyncio.get_running_loop()
+                _loop.create_task(cfa.sample_cross_family_audit(
+                    state.get("run_id") or "-",
+                    state.get("original_question") or "", draft,
+                    state.get("evidence_records") or [],
+                    tenant_id=state.get("tenant_id") or None))
+        except Exception as cfa_err:
+            logger.warning("Cross-family audit scheduling skipped "
+                           "(non-fatal): %s", cfa_err)
+
         # THE SERVED ANSWER = THE CERTIFIED TEXT (live-caught 2026-12-15
         # by the baseline battle's blind judge, run 64b46e85d009): the
         # ledger rebuild mutated a LOCAL `draft` — the cache and the

@@ -221,6 +221,26 @@ answers, 7 consecutive green nights. `RAG_FACT_FASTPATH` stays unset.
 **22 regression classes** — every bug found by live adversarial testing,
 fixed, and locked with a named test. Full ledger: [KNOWN_ISSUES.md](KNOWN_ISSUES.md)
 
+**Head-to-head, measured (Dec 2026):** on all 42 pre-registered questions
+with an identical AI brain, an unaided model fabricated **225 numbers** and
+refused nothing; a standard RAG chatbot fabricated 1 but found only **56%**
+of the answers; this system found **100%**, answered **25/25 gold-correctly**
+— every covered question at **zero tokens** via the deterministic fact
+store — fabricated **zero**, handled every impossible question correctly,
+and put a cryptographic receipt on every answer. A blind judge from a
+different AI family (4.69/5, 27 perfect scores, zero failing grades) then
+caught two subtle defects in certified answers — **both fixed and
+regression-locked the same day**. Full scoreboard, honesty ledger and the
+referee's verdicts: [MEASUREMENTS_2026-12-15_baseline_battle.md](MEASUREMENTS_2026-12-15_baseline_battle.md)
+
+**The auditor is watched by a second AI family.** The certification
+auditor shares its model with the writer (the best available — five free
+alternatives were vetted and rejected on evidence: sycophancy, latency,
+over-strictness). To close that gap, every Nth certified answer is
+silently re-checked by a **different model family** (the battle's judge);
+disagreements land in an operator table. The practice has already caught
+two defects the primary audit missed — both fixed the same day.
+
 **The white-whale receipt** (Apple-vs-Meta comparison — the hardest question,
 refused in 4 consecutive batteries before certifying): run `1efc9fe87875`,
 **15/15 cryptographic links verified**. It is preserved in
