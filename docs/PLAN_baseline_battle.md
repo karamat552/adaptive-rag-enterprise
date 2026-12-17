@@ -136,7 +136,13 @@ report, never hidden.
   946bce1 (flag) + cb7094a (default flip + amendment). Remaining levers:
   sprint 3 (evidence assembly — the writer's 12.7K input), sprint 4
   (corpus expansion).
-- 2026-12-16 (AUDIT-MODEL SEARCH -- the user's same-model doubt, funded):
+- 2026-12-17 (AUDIT-MODEL VETTING, day 3 -- fresh window, fixed
+  instrument): kimi-k3.1-pro gauntlet re-released (candidate A) with the
+  repaired instrument (tamper state + cache-disable discipline) and FULL
+  log capture (yesterday's tail-pipe hid the stage-1 evidence). MiniMax
+  (candidate B) queued behind it. PASS -> the ADR-026 maker/checker
+  split activates via RAG_AUDIT_MODEL (one config line) + the README
+  one-liner reflects the final configuration.
   live /health confirmed writer==auditor (both gpt-oss-120b). The NVIDIA
   catalog scan (33 deployable) + the trap probe (a figure "verified"
   against a table never shown) found: nemotron-3-ultra-550b played along
