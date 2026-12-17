@@ -3285,6 +3285,25 @@ def rebuild_verified_ledger(draft: str,
     return rebuilt
 
 
+def schedule_cross_family_audit(run_id: str, question: str, draft: str,
+                                evidence: List[Dict[str, Any]],
+                                tenant_id: Optional[str] = None) -> None:
+    """The watchtower's scheduling SEAM. Deterministic run-id sampling
+    (RAG_CROSS_FAMILY_SAMPLE_EVERY, default 5; 0 = off) -> a background
+    task that gives the certified answer a second opinion from a
+    different model family. Fail-open by contract. The offline test
+    suite stubs THIS function via conftest (autouse) -- offline tests
+    must never touch the production watchtower (the receipt-seam lesson,
+    re-learned live 2026-12-17: without the stub, certifying tests
+    leaked run_id 't' records + Gemini calls into production)."""
+    import cross_family_audit as cfa
+    if not cfa.should_sample(run_id):
+        return None
+    loop = asyncio.get_running_loop()
+    loop.create_task(cfa.sample_cross_family_audit(
+        run_id, question, draft, evidence, tenant_id=tenant_id))
+
+
 async def fact_checker_guard(state: MultiAgentState) -> MultiAgentState:
     draft = state.get("final_executive_report", "")
     docs = state.get("documents", [])
@@ -3569,17 +3588,17 @@ NOTE: percentages quoted from the source table's '% Change' column are VERBATIM 
         # changes a verdict, fail-open everywhere. The battle proved the
         # same-model auditor misses cross-family-catchable defects (B02
         # arithmetic, C02 ledger, both judge-caught 2026-12-15); this
-        # watches that gap continuously. Deterministic run-id sampling
-        # (RAG_CROSS_FAMILY_SAMPLE_EVERY, default 5; 0 = off).
+        # watches that gap continuously. The scheduling lives behind a
+        # NAMED SEAM (schedule_cross_family_audit) that the offline test
+        # suite stubs via conftest -- the receipt-seam lesson re-learned
+        # live (2026-12-17): without the stub, certifying tests leaked
+        # run_id 't' records + Gemini calls into PRODUCTION.
         try:
-            import cross_family_audit as cfa
-            if cfa.should_sample(state.get("run_id") or "-"):
-                _loop = asyncio.get_running_loop()
-                _loop.create_task(cfa.sample_cross_family_audit(
-                    state.get("run_id") or "-",
-                    state.get("original_question") or "", draft,
-                    state.get("evidence_records") or [],
-                    tenant_id=state.get("tenant_id") or None))
+            schedule_cross_family_audit(
+                state.get("run_id") or "-",
+                state.get("original_question") or "", draft,
+                state.get("evidence_records") or [],
+                tenant_id=state.get("tenant_id") or None)
         except Exception as cfa_err:
             logger.warning("Cross-family audit scheduling skipped "
                            "(non-fatal): %s", cfa_err)
