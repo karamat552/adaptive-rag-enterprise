@@ -136,6 +136,33 @@ report, never hidden.
   946bce1 (flag) + cb7094a (default flip + amendment). Remaining levers:
   sprint 3 (evidence assembly — the writer's 12.7K input), sprint 4
   (corpus expansion).
+- 2026-12-17 (THE OWNER'S PROPOSAL — the INVERSE split, A/B launched):
+  the user asked: change the WRITER, keep the checker as gpt-oss-120b.
+  Analysis: the risk-correct direction of the ADR-026 split -- a bad
+  writer is fail-closed by the gates+audit (never shipped), while a bad
+  CHECKER certifies defects (the seat all 5 candidates failed). Bonus:
+  quota multiplexing (synthesis moves off the gpt-oss-120b budget) and
+  uncorrelated maker/checker errors. A/B: writer=minimax-m3.1-flash
+  (NIM, probe 6-14s, strict instinct, brilliant audit forensics) +
+  auditor=gpt-oss-120b (battle-proven) on the 8 fleet/qualitative
+  questions vs the battle's control rows. Watch: NIM availability mid-
+  synthesis, the reasoning-token trap (headroom=4000 set), certification
+  rate. Metrics: certification rate, blind-judge scores, tokens,
+  latency.
+- 2026-12-17 (WRITER A/B RESULT — MiniMax REJECTED 0/8): every synthesis
+  call timed out at the 45s budget (3x client retries -> TimeoutError ->
+  synthesis quarantined -> audit auto-fail -> verified refusal); 8/8
+  refused, 0 certified, 0 fabrications. The probe's 6-14s was a toy
+  prompt; a real 5-6K-token synthesis with ~400 reasoning tokens exceeds
+  the production latency budget. CONCLUSION: the fail-closed machinery
+  held 8/8 (honest receipted refusals throughout); the current writer
+  (gpt-oss-120b) is the best free writer AND checker — both executive
+  seats keep it. The NIM third-party class (kimi, minimax) cannot hold
+  either executive seat within the 45s latency contract. The
+  maker/checker split remains open for a QUALIFIED lane (paid or future
+  free 120B-class with latency guarantees); the sampled cross-family
+  audit is the fallback improvement. ~70K tokens spent to prove the
+  incumbent.
 - 2026-12-17 (AUDIT-MODEL VETTING, day 3 -- fresh window, fixed
   instrument): kimi-k3.1-pro gauntlet re-released (candidate A) with the
   repaired instrument (tamper state + cache-disable discipline) and FULL
