@@ -136,6 +136,17 @@ report, never hidden.
   946bce1 (flag) + cb7094a (default flip + amendment). Remaining levers:
   sprint 3 (evidence assembly — the writer's 12.7K input), sprint 4
   (corpus expansion).
+- 2026-12-16 (AUDIT-MODEL SEARCH -- the user's same-model doubt, funded):
+  live /health confirmed writer==auditor (both gpt-oss-120b). The NVIDIA
+  catalog scan (33 deployable) + the trap probe (a figure "verified"
+  against a table never shown) found: nemotron-3-ultra-550b played along
+  (sycophancy -- disqualified as auditor by instinct), kimi-k3.1-pro and
+  minimax-m3.1-flash BOTH refused the missing evidence (the auditor
+  instinct) at 30s/14s. step-5-preview = the empty-draft reasoning trap;
+  glm-5.3-flash timeouts. Gauntlet released on kimi (candidate A), then
+  minimax (candidate B) -- RAG_AUDIT_MODEL=<candidate>, routes registered
+  (9311934). PASS -> the ADR-026 maker/checker split activates on
+  production with one config line.
 
 ## Run instructions (when built)
 

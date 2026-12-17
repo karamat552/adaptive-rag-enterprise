@@ -64,6 +64,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 REPO = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(REPO))       # `import db` / `import adaptive_rag` live at the root
 BATTERY_PATH = REPO / "tests" / "battery_phase1_preregistered.json"
 DEFAULT_OUT = "eval_out"
 
@@ -184,6 +185,10 @@ _REFUSAL_MARKERS = (
     "not in the provided", "not provided in", "no information",
     "cannot answer", "cannot determine", "not mentioned in",
     "not disclosed in", "no relevant", "unable to answer",
+    # live-caught in the 2-question smoke (A02): the plain model's own
+    # refusal phrasing family — "the excerpts do not include ..."
+    "do not include", "does not include", "not include",
+    "does not mention", "no mention of",
 )
 
 
@@ -304,14 +309,16 @@ def wilson(hits: int, n: int, z: float = 1.96) -> Tuple[Optional[float], Optiona
 
 def _client():
     """OpenAI-compatible client; the api_key FOLLOWS the base_url's host
-    (the judge-client fix, 2026-10-08 — never send Groq's key elsewhere)."""
+    (the judge-client fix, 2026-10-08 — never send Groq's key elsewhere).
+    Blank env values count as unset (the .env carries `RAG_*=` empty lines
+    — getenv('') is '', not the default; the `or` chain is deliberate)."""
     try:
         from openai import OpenAI
     except Exception as exc:
         raise SystemExit(f"REFUSED: cannot import the OpenAI client: {exc}")
-    base_url = os.getenv("RAG_BASELINE_BASE_URL",
-                         os.getenv("RAG_JUDGE_BASE_URL",
-                                   "https://api.groq.com/openai/v1"))
+    base_url = (os.getenv("RAG_BASELINE_BASE_URL")
+                or os.getenv("RAG_JUDGE_BASE_URL")
+                or "https://api.groq.com/openai/v1")
     key_by_host = (("api.groq.com", "GROQ_API_KEY"),
                    ("openrouter.ai", "OPENROUTER_API_KEY"),
                    ("integrate.api.nvidia.com", "NIM_API_KEY"))
@@ -323,8 +330,9 @@ def _client():
 
 
 def _model() -> str:
-    """Same brain as the system's executive — the fairness contract."""
-    return os.getenv("RAG_EXECUTIVE_MODEL", "openai/gpt-oss-120b")
+    """Same brain as the system's executive — the fairness contract. Blank
+    env counts as unset (see _client)."""
+    return os.getenv("RAG_EXECUTIVE_MODEL") or "openai/gpt-oss-120b"
 
 
 _PLAIN_SYSTEM = (
@@ -493,7 +501,6 @@ def run_system_arm(questions: List[Dict[str, Any]], out_path: Path) -> None:
     os.environ.setdefault("RAG_DISABLE_CACHE_READ", "1")
     os.environ.setdefault("RAG_DISABLE_CACHE_WRITE", "1")
     import asyncio
-    sys.path.insert(0, str(REPO))
     import adaptive_rag as ar            # noqa: PLC0415
     from db import get_fact_rows, get_verification_receipt, get_settings as db_settings
     from dotenv import load_dotenv
@@ -630,7 +637,15 @@ def build_report(out_dir: Path) -> int:
         refused = [r for r in arm_rows if r.get("outcome") == "verified_refusal"]
         blocked = [r for r in arm_rows if r.get("outcome") == "capacity_blocked"]
         covered = [r for r in arm_rows if r.get("stratum") == "covered"]
-        gold_rows = [r for r in covered if r.get("gold_hit") is not None]
+        covered_answered = [r for r in covered
+                            if r.get("outcome") == "vectorstore"]
+        # gold accuracy is measured over ANSWERED covered questions only —
+        # a refusal carries no figure and belongs to recall, not accuracy
+        # (the coverage_eval house rule). The first report build counted
+        # refused gold rows as False — caught on the live plain data
+        # (4/10 shown was really 4/4 answered).
+        gold_rows = [r for r in covered_answered
+                     if r.get("gold_hit") is not None]
         gold_ok = [r for r in gold_rows if r["gold_hit"]]
         wrong = [r for r in arm_rows if r.get("stratum") == "wrong"]
         wrong_refused = [r for r in wrong if r.get("outcome") == "verified_refusal"]
@@ -639,12 +654,18 @@ def build_report(out_dir: Path) -> int:
         p50 = lat[len(lat) // 2] if lat else None
         lo, hi = wilson(len(gold_ok), len(gold_rows))
         rlo, rhi = wilson(len(wrong_refused), len(wrong))
+        clo, chi = wilson(len(covered_answered), len(covered))
         return {
             "n": n,
             "answered": len(answered),
             "answered_rate": round(len(answered) / n, 3) if n else None,
             "refused": len(refused),
             "capacity_blocked": len(blocked),
+            "covered_total": len(covered),
+            "covered_answered": len(covered_answered),
+            "recall_answerable": (round(len(covered_answered) / len(covered), 3)
+                                  if covered else None),
+            "recall_answerable_wilson95": [clo, chi],
             "gold_checked": len(gold_rows),
             "gold_ok": len(gold_ok),
             "gold_accuracy": round(len(gold_ok) / len(gold_rows), 3)
@@ -689,8 +710,11 @@ def build_report(out_dir: Path) -> int:
         print(f"\n[{arm}]  n={m['n']}  tokens={m['tokens_total']:,}  "
               f"p50={m['p50_latency_ms_answered']}ms (answered)")
         print(f"  answered            : {m['answered']}/{m['n']}")
+        print(f"  recall@answerable   : {m['recall_answerable']} "
+              f"({m['covered_answered']}/{m['covered_total']} covered answered) "
+              f"wilson95={m['recall_answerable_wilson95']}")
         print(f"  gold accuracy       : {m['gold_accuracy']} "
-              f"({m['gold_ok']}/{m['gold_checked']} checked) "
+              f"({m['gold_ok']}/{m['gold_checked']} checked, answered only) "
               f"wilson95={m['gold_accuracy_wilson95']}")
         print(f"  wrong-class refused : {m['wrong_refused']}/{m['wrong_total']} "
               f"wilson95={m['wrong_refused_wilson95']}")

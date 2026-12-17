@@ -257,9 +257,15 @@ def grade(answers_path: Path, out_dir: Path, judge_model: str) -> None:
             # JUDGE OUTPUT ROOM (fix 2026-10-08): max_tokens=400 truncated
             # the JSON mid-reason on 3 of 12 graded answers (judge_error);
             # the judge model is a REASONING model — it burns reasoning
-            # tokens BEFORE content, so the cap must cover both. 2000 does.
+            # tokens BEFORE content, so the cap must cover both. 2000 does
+            # for gpt-oss-120b, but the nemotron-3.5 reasoning judge burned
+            # the whole cap on LONG answers and returned EMPTY content
+            # (35/60 judge_error, live 2026-12-15) — the cap is now
+            # env-tunable (RAG_JUDGE_MAX_TOKENS, default 2000 = the
+            # proven value; reasoning-heavy judges raise it).
+            judge_max_tokens = int(os.getenv("RAG_JUDGE_MAX_TOKENS", "2000"))
             resp = client.chat.completions.create(
-                model=judge_model, max_tokens=2000, temperature=0.0,
+                model=judge_model, max_tokens=judge_max_tokens, temperature=0.0,
                 messages=[{"role": "user", "content": prompt}])
             judge_tokens_total += int(getattr(getattr(resp, "usage", None),
                                               "total_tokens", 0) or 0)
