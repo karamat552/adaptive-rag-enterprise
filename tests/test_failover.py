@@ -18,6 +18,8 @@ import asyncio
 import os
 from pathlib import Path
 
+import provider
+
 if not (os.getenv("DB_DATABASE_URL") or os.getenv("NEON_DATABASE_URL")
         or (Path(".env").exists()
             and ("DB_DATABASE_URL=" in Path(".env").read_text(encoding="utf-8")
@@ -75,8 +77,8 @@ def test_quota_error_classes():
 # ============================== endpoint registry =========================
 def test_failover_registry_parses_and_validates(monkeypatch):
     import adaptive_rag as ar
-    monkeypatch.setattr(ar, "_failover_endpoints", None)
-    ar._S = None          # settings singleton must re-read the patched env
+    monkeypatch.setattr(provider, "_failover_endpoints", None)
+    provider._S = None          # settings singleton must re-read the patched env
     monkeypatch.setenv(
         "RAG_FAILOVER_ENDPOINTS",
         '[{"base_url": "https://api.cerebras.ai/v1", "api_key_env": "CEREBRAS_API_KEY", '
@@ -84,28 +86,28 @@ def test_failover_registry_parses_and_validates(monkeypatch):
         '{"base_url": "https://integrate.api.nvidia.com/v1", "api_key_env": "NIM_API_KEY", '
         '"model": "meta/llama-3.3-70b-instruct"}]')
     try:
-        eps = ar.get_failover_endpoints()
+        eps = provider.get_failover_endpoints()
         assert len(eps) == 2
         assert eps[0]["base_url"] == "https://api.cerebras.ai/v1"
 
         # Settings caches RAG_FAILOVER_ENDPOINTS at construction — both the
         # registry cache AND the settings singleton must be fresh for the
         # invalid-config branch to be exercised.
-        monkeypatch.setattr(ar, "_failover_endpoints", None)
-        ar._S = None
+        monkeypatch.setattr(provider, "_failover_endpoints", None)
+        provider._S = None
         monkeypatch.setenv("RAG_FAILOVER_ENDPOINTS", '[{"base_url": "x"}]')
         with pytest.raises(ValueError, match="base_url, api_key_env and model"):
-            ar.get_failover_endpoints()
+            provider.get_failover_endpoints()
     finally:
-        monkeypatch.setattr(ar, "_failover_endpoints", None)
-        ar._S = None      # rebuild from the real .env for subsequent tests
+        monkeypatch.setattr(provider, "_failover_endpoints", None)
+        provider._S = None      # rebuild from the real .env for subsequent tests
 
 
 @pytest.mark.live
 def test_failover_registry_empty_when_unset(monkeypatch):
     import adaptive_rag as ar
-    monkeypatch.setattr(ar, "_failover_endpoints", None)
-    ar._S = None
+    monkeypatch.setattr(provider, "_failover_endpoints", None)
+    provider._S = None
     monkeypatch.delenv("RAG_FAILOVER_ENDPOINTS", raising=False)
     # pydantic-settings: the .env FILE also carries the var when the real
     # deployment configures failover — neutralize it for this test, restore after.
@@ -129,8 +131,8 @@ def test_failover_registry_empty_when_unset(monkeypatch):
                 with open(".env", "w", encoding="utf-8") as w:
                     w.writelines(lines)
                 break
-        ar._S = None          # rebuild settings from the neutralized env
-        assert ar.get_failover_endpoints() == []
+        provider._S = None          # rebuild settings from the neutralized env
+        assert provider.get_failover_endpoints() == []
     finally:
         if saved:
             with open(".env", encoding="utf-8") as fh:
@@ -138,8 +140,8 @@ def test_failover_registry_empty_when_unset(monkeypatch):
             lines[saved["idx"]] = saved["line"]
             with open(".env", "w", encoding="utf-8") as w:
                 w.writelines(lines)
-        monkeypatch.setattr(ar, "_failover_endpoints", None)
-        ar._S = None
+        monkeypatch.setattr(provider, "_failover_endpoints", None)
+        provider._S = None
 
 
 # ============================== seam construction =========================
@@ -151,13 +153,13 @@ def test_openai_compatible_engine(monkeypatch):
     monkeypatch.setenv("RAG_ROUTER_MODEL", "llama-3.3-70b")
     monkeypatch.setenv("RAG_FLEET_MODEL", "llama-3.3-70b")
     monkeypatch.setenv("RAG_EXECUTIVE_MODEL", "llama-3.3-70b")
-    ar._S = None
+    provider._S = None
     try:
-        eng = ar._build_engine("llama-3.3-70b")
+        eng = provider._build_engine("llama-3.3-70b")
         assert getattr(eng, "openai_api_base", None) == "https://api.cerebras.ai/v1" \
             or "cerebras" in str(getattr(eng, "root_client", getattr(eng, "client", "")))
     finally:
-        ar._S = None
+        provider._S = None
 
 
 def test_openai_compatible_missing_model_fails_loud(monkeypatch):
@@ -166,12 +168,12 @@ def test_openai_compatible_missing_model_fails_loud(monkeypatch):
     monkeypatch.setenv("RAG_BASE_URL", "https://api.cerebras.ai/v1")
     monkeypatch.setenv("RAG_API_KEY", "test-key")
     monkeypatch.delenv("RAG_ROUTER_MODEL", raising=False)
-    ar._S = None
+    provider._S = None
     try:
         with pytest.raises(ValueError, match="openai_compatible needs a model"):
-            ar.get_stage_model("router")
+            provider.get_stage_model("router")
     finally:
-        ar._S = None
+        provider._S = None
 
 
 # ============================== failover behavior =========================
@@ -200,8 +202,8 @@ class _Resp:
 @pytest.fixture()
 def _failover_env(monkeypatch):
     import adaptive_rag as ar
-    monkeypatch.setattr(ar, "_failover_endpoints", None)
-    ar._S = None          # settings singleton re-reads the patched env
+    monkeypatch.setattr(provider, "_failover_endpoints", None)
+    provider._S = None          # settings singleton re-reads the patched env
     monkeypatch.setenv(
         "RAG_FAILOVER_ENDPOINTS",
         '[{"base_url": "https://backup-a.test/v1", "api_key_env": "BK_A", "model": "m1"},'
@@ -218,15 +220,15 @@ def _failover_env(monkeypatch):
         engines.setdefault(eid, _FakeEngine(label=eid))
         return engines[eid]
 
-    monkeypatch.setattr(ar, "_get_backup_engine", _build)
-    ar._endpoint_cooldown = ar.EndpointCooldown(default_s=60)
+    monkeypatch.setattr(provider, "_get_backup_engine", _build)
+    provider._endpoint_cooldown = provider.EndpointCooldown(default_s=60)
     # Eagerly instantiate both backups so tests can script behaviors BEFORE
     # the first failover call (the runner reuses these via the same dict).
-    for ep in ar.get_failover_endpoints():
+    for ep in provider.get_failover_endpoints():
         _build(ep)
     yield {"engines": engines, "built": built}
-    monkeypatch.setattr(ar, "_failover_endpoints", None)
-    ar._S = None          # restore settings built from the real .env
+    monkeypatch.setattr(provider, "_failover_endpoints", None)
+    provider._S = None          # restore settings built from the real .env
 
 
 def test_primary_429_fails_over_to_backup(_failover_env):
@@ -235,7 +237,7 @@ def test_primary_429_fails_over_to_backup(_failover_env):
     _failover_env["engines"]["https://backup-a.test/v1::m1"].behavior = \
         [_Resp("ok")]
     result, collector = asyncio.run(
-        ar._failover_stage_call(primary, [("human", "q")], "route"))
+        provider._failover_stage_call(primary, [("human", "q")], "route"))
     assert result.content == "ok"
 
 
@@ -250,12 +252,12 @@ def test_backup_429_marks_cooldown_skipped_next(_failover_env):
     _failover_env["engines"]["https://backup-b.test/v1::m2"].behavior = \
         [_Resp("from-b"), _Resp("from-b")]
 
-    r1 = asyncio.run(ar._failover_stage_call(primary, [("h", "q")], "route"))
+    r1 = asyncio.run(provider._failover_stage_call(primary, [("h", "q")], "route"))
     assert r1[0].content == "from-b"
     assert _failover_env["engines"]["https://backup-a.test/v1::m1"].calls == 1
 
     # Second call: A is cooling down -> must go STRAIGHT to B, no A attempt.
-    r2 = asyncio.run(ar._failover_stage_call(primary, [("h", "q")], "route"))
+    r2 = asyncio.run(provider._failover_stage_call(primary, [("h", "q")], "route"))
     assert r2[0].content == "from-b"
     assert _failover_env["engines"]["https://backup-a.test/v1::m1"].calls == 1, \
         "cooldown must prevent re-attempting backup A"
@@ -265,7 +267,7 @@ def test_non_quota_error_never_fails_over(_failover_env):
     import adaptive_rag as ar
     primary = _FakeEngine(behavior=[Exception("ReadTimeout: timed out")])
     with pytest.raises(Exception, match="timed out"):
-        asyncio.run(ar._failover_stage_call(primary, [("h", "q")], "route"))
+        asyncio.run(provider._failover_stage_call(primary, [("h", "q")], "route"))
     invoked = {eid: e.calls for eid, e in _failover_env["engines"].items()}
     assert all(c == 0 for c in invoked.values()), \
         f"timeout must not invoke any backup: {invoked}"
@@ -279,7 +281,7 @@ def test_all_endpoints_walled_raises(_failover_env):
     _failover_env["engines"]["https://backup-b.test/v1::m2"].behavior = \
         [Exception("429")]
     with pytest.raises(RuntimeError, match="all endpoints exhausted"):
-        asyncio.run(ar._failover_stage_call(primary, [("h", "q")], "route"))
+        asyncio.run(provider._failover_stage_call(primary, [("h", "q")], "route"))
 
 
 # ============================== THE SAFETY INVARIANT ======================
@@ -293,7 +295,7 @@ def test_executive_stage_never_touches_backups(_failover_env, monkeypatch):
     def _no_backups(ep):
         raise AssertionError("executive stage must never build a backup engine")
 
-    monkeypatch.setattr(ar, "_get_backup_engine", _no_backups)
+    monkeypatch.setattr(provider, "_get_backup_engine", _no_backups)
 
     async def _call():
         return await ar._llm_call(primary, [("h", "q")], "synthesize")
@@ -335,8 +337,8 @@ def test_primary_cooldown_skips_doomed_attempt(_failover_env):
             raise Exception("429 rate limit exceeded")
 
     primary = _CountingPrimary()
-    r1 = asyncio.run(ar._failover_stage_call(primary, [("h", "q")], "route"))
-    r2 = asyncio.run(ar._failover_stage_call(primary, [("h", "q")], "route"))
+    r1 = asyncio.run(provider._failover_stage_call(primary, [("h", "q")], "route"))
+    r2 = asyncio.run(provider._failover_stage_call(primary, [("h", "q")], "route"))
     assert r1[0].content == "ok" and r2[0].content == "ok"
     assert primary.calls == 1, "second call must skip the cooling primary"
 
@@ -366,8 +368,8 @@ def test_quota_failures_do_not_trip_circuit(_failover_env, monkeypatch):
         [Exception("429 rate limit")]
     primary = _FakeEngine(behavior=[Exception("429 rate limit")])
 
-    breaker = ar.CircuitBreaker(failure_threshold=5, cooldown_s=60)
-    monkeypatch.setattr(ar, "_circuit", breaker)
+    breaker = provider.CircuitBreaker(failure_threshold=5, cooldown_s=60)
+    monkeypatch.setattr(provider, "_circuit", breaker)
 
     async def _call():
         return await ar._llm_call(primary, [("h", "q")], "route",
@@ -407,16 +409,16 @@ def test_real_timeout_arms_cooldown_and_fails_over(_failover_env):
     _failover_env["engines"]["https://backup-a.test/v1::m1"].behavior = \
         [_Resp("rescued")]
     result, _ = asyncio.run(
-        ar._failover_stage_call(primary, [("human", "q")], "route"))
+        provider._failover_stage_call(primary, [("human", "q")], "route"))
     assert result.content == "rescued"
     # Cooldown must be armed for the PRIMARY (sibling calls skip straight
     # to backups while the window lasts).
-    model_id = ar._runnable_model_id(primary)
-    assert _endpoint_is_cooling(ar, f"primary::{ar.get_settings().provider}::{model_id}")
+    model_id = provider._runnable_model_id(primary)
+    assert _endpoint_is_cooling(ar, f"primary::{provider.get_settings().provider}::{model_id}")
 
 
 def _endpoint_is_cooling(ar, endpoint_id: str) -> bool:
-    return ar._endpoint_cooldown.blocked(endpoint_id)
+    return provider._endpoint_cooldown.blocked(endpoint_id)
 
 
 # ============ abort-on-hint (token plan, 2026-09-07) ======================
@@ -440,7 +442,7 @@ def test_transform_query_aborts_on_long_quota_hint():
     with mock.patch.dict("os.environ", {"RAG_QUOTA_ABORT_S": "900"}), \
          mock.patch.object(ar, "_llm_call", _no_llm):
         upd = asyncio.run(ar.transform_query(state))
-    assert upd.get("retry_count") == ar.get_settings().max_retries
+    assert upd.get("retry_count") == provider.get_settings().max_retries
     assert upd.get("quota_aborted") is True
     assert llm_calls["n"] == 0
     assert ar.route_after_rewrite(upd) == "verified_refusal"
@@ -457,7 +459,7 @@ def test_transform_query_retries_on_short_quota_hint():
         new_query = "rewritten q"
 
     async def _fake_llm(*a, **k):
-        return _Mutation(), ar.UsageCollector()
+        return _Mutation(), provider.UsageCollector()
 
     import unittest.mock as mock
 
@@ -545,19 +547,19 @@ def test_backup_engine_per_endpoint_max_tokens(monkeypatch):
 
     import langchain_openai as lo
     monkeypatch.setattr(lo, "ChatOpenAI", _FakeChat)
-    ar._backup_engines.clear()
+    provider._backup_engines.clear()
     ep = {"base_url": "https://lane.test/v1", "api_key_env": "NIM_API_KEY",
           "model": "z-ai/glm-5.3-free", "timeout_s": 150, "max_tokens": 6000}
-    ar._get_backup_engine(ep)
+    provider._get_backup_engine(ep)
     assert captured.get("max_tokens") == 6000, \
         "reasoning-lane headroom must reach the engine"
     assert captured.get("timeout") == 150
     # Lane WITHOUT max_tokens: stage caps apply — engine gets no override.
     captured.clear()
-    ar._backup_engines.clear()
+    provider._backup_engines.clear()
     ep2 = {"base_url": "https://lane2.test/v1", "api_key_env": "NIM_API_KEY",
            "model": "m2", "timeout_s": 0, "max_tokens": 0}
-    ar._get_backup_engine(ep2)
+    provider._get_backup_engine(ep2)
     assert "max_tokens" not in captured or captured.get("max_tokens") is None
 
 
@@ -587,7 +589,7 @@ def test_repairing_structured_passes_native(monkeypatch):
             assert include_raw is True
             return _Bound()
 
-    wrapped = ar._repairing_structured(_Engine(), ar.RouteDecision)
+    wrapped = provider._repairing_structured(_Engine(), ar.RouteDecision)
     r = asyncio.run(wrapped.ainvoke([("human", "q")]))
     assert r.destination == "vectorstore"
     assert wrapped.invoke([("human", "q")]).destination == "vectorstore"
@@ -635,7 +637,7 @@ This question is about Tesla
             calls["plain"] += 1
             return _Plain()
 
-    wrapped = ar._repairing_structured(_Engine(), ar.RouteDecision)
+    wrapped = provider._repairing_structured(_Engine(), ar.RouteDecision)
     r = asyncio.run(wrapped.ainvoke([("human", "q")]))
     assert r.destination == "vectorstore", "dict-path repair"
     r2 = wrapped.invoke([("human", "q")])
@@ -672,7 +674,7 @@ def test_repairing_structured_reraises_when_unrepairable(monkeypatch):
         def invoke(self, messages, config=None, **kw):
             return _Raw()
 
-    wrapped = ar._repairing_structured(_Engine(), ar.RouteDecision)
+    wrapped = provider._repairing_structured(_Engine(), ar.RouteDecision)
     with pytest.raises(ValueError):
         asyncio.run(wrapped.ainvoke([("human", "q")]))
     with pytest.raises(ValueError):
@@ -698,7 +700,7 @@ def test_bind_output_cap_headroom_floor():
             bound.update(kw)
             return self
 
-    ar._bind_output_cap(_Engine(), 1800)
+    provider._bind_output_cap(_Engine(), 1800)
     assert bound["max_tokens"] == 6000, \
         "lane headroom must floor the stage cap"
 
@@ -710,7 +712,7 @@ def test_bind_output_cap_headroom_floor():
             return self
 
     with mock.patch.dict("os.environ", {"RAG_REASONING_HEADROOM": "5000"}):
-        ar._bind_output_cap(_PlainEngine(), 1800)
+        provider._bind_output_cap(_PlainEngine(), 1800)
     assert bound["max_tokens"] == 5000, \
         "reasoning-primary headroom must floor the stage cap"
 
@@ -718,7 +720,7 @@ def test_bind_output_cap_headroom_floor():
     with mock.patch.dict("os.environ", {}, clear=False):
         import os
         os.environ.pop("RAG_REASONING_HEADROOM", None)
-        ar._bind_output_cap(_PlainEngine(), 1800)
+        provider._bind_output_cap(_PlainEngine(), 1800)
     assert bound["max_tokens"] == 1800, \
         "no headroom declared -> exact stage cap, unchanged behavior"
 
@@ -796,7 +798,7 @@ def test_exec_peer_failover_rescues_quota_walls(monkeypatch):
             raise Exception("429 Rate limit reached ... TPD: Limit 200000")
 
     async def _fake_fallback(messages, stage, schema=None):
-        return _Resp(), ar.UsageCollector()
+        return _Resp(), provider.UsageCollector()
 
     import unittest.mock as mock
     monkeypatch.setenv("RAG_EXEC_PEER_FAILOVER", "1")
@@ -928,14 +930,14 @@ def test_quota_walls_do_not_trip_global_circuit(monkeypatch):
 
     import unittest.mock as mock
     monkeypatch.setenv("RAG_EXEC_PEER_FAILOVER", "1")
-    before = ar._circuit.failures
+    before = provider._circuit.failures
     with mock.patch.object(ar, "_exec_peer_fallback",
                            lambda m, s, schema=None: _none_async()):
         for _ in range(3):
             with pytest.raises(Exception, match="429"):
                 asyncio.run(ar._llm_call(_AlwaysQuotaWalled(),
                                          [("h", "q")], "audit"))
-    assert ar._circuit.failures == before, \
+    assert provider._circuit.failures == before, \
         "quota walls must never count toward the global circuit"
 
 
@@ -953,11 +955,11 @@ def test_non_quota_failures_still_trip_circuit():
         async def ainvoke(self, *a, **k):
             raise Exception("500 Internal Server Error")
 
-    before = ar._circuit.failures
+    before = provider._circuit.failures
     for _ in range(2):
         with pytest.raises(Exception, match="500"):
             asyncio.run(ar._llm_call(_Always500(), [("h", "q")], "audit"))
-    assert ar._circuit.failures == before + 2
+    assert provider._circuit.failures == before + 2
 
 
 def test_per_model_usage_tracking():
@@ -1063,7 +1065,7 @@ def test_structured_wrapper_carries_schema_for_failover():
         def with_structured_output(self, schema, include_raw=False):
             return _FakeBound()
 
-    wrapper = ar._repairing_structured(_FakeEngine(), ar.RouteDecision)
+    wrapper = provider._repairing_structured(_FakeEngine(), ar.RouteDecision)
     assert getattr(wrapper, "_rag_schema", None) is ar.RouteDecision, \
         "the failover runner discovers the schema via _rag_schema"
 
@@ -1072,7 +1074,7 @@ def test_structured_wrapper_carries_schema_for_failover():
         content = "**vectorstore**"
 
     async def _raw_llm(*a, **k):
-        return _FakeAIMessage(), ar.UsageCollector()
+        return _FakeAIMessage(), provider.UsageCollector()
 
     import unittest.mock as mock
     with mock.patch.object(ar, "_llm_call", _raw_llm):
@@ -1091,8 +1093,8 @@ def test_backup_engine_rebound_to_primary_schema():
     import inspect
     import adaptive_rag as ar
 
-    assert isinstance(ar._structured_backup_cache, dict)
-    src = inspect.getsource(ar._failover_stage_call)
+    assert isinstance(provider._structured_backup_cache, dict)
+    src = inspect.getsource(provider._failover_stage_call)
     assert "_rag_schema" in src and "_structured_backup_cache" in src, \
         "the failover backup loop must re-bind raw backups to the " \
         "primary's schema (_rag_schema) via the structured cache"

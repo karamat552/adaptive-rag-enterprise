@@ -16,6 +16,7 @@ import asyncio
 import pytest
 
 import adaptive_rag as ar
+import provider
 
 
 def _state(n_docs: int) -> dict:
@@ -44,7 +45,7 @@ def _fresh_settings(**kw):
                 executive_model="openai/gpt-oss-120b",
                 synth_evidence_max_chunks=0)
     base.update(kw)
-    return ar.RagSettings(**base)
+    return provider.RagSettings(**base)
 
 
 def _run_synth(monkeypatch, settings, n_docs, captured):
@@ -71,15 +72,15 @@ def _run_synth(monkeypatch, settings, n_docs, captured):
         def bind(self, **kw):
             return self
 
-    monkeypatch.setattr(ar, "_get_engine", lambda m: _FakeEngine())
+    monkeypatch.setattr(provider, "_get_engine", lambda m: _FakeEngine())
 
-    saved_settings = ar._S
-    ar._S = settings
+    saved_settings = provider._S
+    provider._S = settings
     try:
         state = _state(n_docs)
         out = asyncio.run(ar.synthesize_csuite_report(state))
     finally:
-        ar._S = saved_settings
+        provider._S = saved_settings
     return out, captured
 
 
