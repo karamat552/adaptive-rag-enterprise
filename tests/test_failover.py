@@ -27,6 +27,13 @@ if not (os.getenv("DB_DATABASE_URL") or os.getenv("NEON_DATABASE_URL")
     os.environ["DB_DATABASE_URL"] = "postgresql://unit:unit@localhost:5432/unit"
 
 import pytest  # noqa: E402
+import nodes
+import provider
+import nodes
+import provider
+import nodes
+import provider
+import nodes
 
 
 @pytest.fixture(autouse=True)
@@ -298,7 +305,7 @@ def test_executive_stage_never_touches_backups(_failover_env, monkeypatch):
     monkeypatch.setattr(provider, "_get_backup_engine", _no_backups)
 
     async def _call():
-        return await ar._llm_call(primary, [("h", "q")], "synthesize")
+        return await nodes._llm_call(primary, [("h", "q")], "synthesize")
 
     with pytest.raises(Exception, match="429"):
         asyncio.run(_call())
@@ -316,7 +323,7 @@ def test_llm_call_failover_flag_routes_to_backups(_failover_env, monkeypatch):
         [_Resp("via-backup")]
 
     async def _call():
-        return await ar._llm_call(primary, [("h", "q")], "route",
+        return await nodes._llm_call(primary, [("h", "q")], "route",
                                   allow_failover=True)
 
     result, collector = asyncio.run(_call())
@@ -372,7 +379,7 @@ def test_quota_failures_do_not_trip_circuit(_failover_env, monkeypatch):
     monkeypatch.setattr(provider, "_circuit", breaker)
 
     async def _call():
-        return await ar._llm_call(primary, [("h", "q")], "route",
+        return await nodes._llm_call(primary, [("h", "q")], "route",
                                   allow_failover=True)
     with pytest.raises(RuntimeError, match="all endpoints exhausted"):
         asyncio.run(_call())
@@ -440,8 +447,8 @@ def test_transform_query_aborts_on_long_quota_hint():
     state = {"original_question": "q?", "search_query": "q",
              "retry_count": 0, "quota_hint_s": 1899.5}
     with mock.patch.dict("os.environ", {"RAG_QUOTA_ABORT_S": "900"}), \
-         mock.patch.object(ar, "_llm_call", _no_llm):
-        upd = asyncio.run(ar.transform_query(state))
+         mock.patch.object(nodes, "_llm_call", _no_llm):
+        upd = asyncio.run(nodes.transform_query(state))
     assert upd.get("retry_count") == provider.get_settings().max_retries
     assert upd.get("quota_aborted") is True
     assert llm_calls["n"] == 0
@@ -469,9 +476,9 @@ def test_transform_query_retries_on_short_quota_hint():
     state = {"original_question": "q?", "search_query": "q",
              "retry_count": 0, "quota_hint_s": 30.0}
     with mock.patch.dict("os.environ", {"RAG_QUOTA_ABORT_S": "900"}), \
-         mock.patch.object(ar, "_llm_call", _fake_llm), \
+         mock.patch.object(nodes, "_llm_call", _fake_llm), \
          mock.patch.object(ar.asyncio, "sleep", _fast_sleep):
-        upd = asyncio.run(ar.transform_query(state))
+        upd = asyncio.run(nodes.transform_query(state))
     assert upd.get("quota_aborted") is None
     assert upd.get("search_query") == "rewritten q"
 
@@ -495,8 +502,8 @@ def test_synthesis_429_threads_quota_hint():
              "financial_report": "fr", "risk_report": "rr",
              "product_report": "pr", "retry_count": 0,
              "contradictions": [], "run_id": "t", "tenant_id": "default"}
-    with mock.patch.object(ar, "_llm_call", _boom):
-        upd = asyncio.run(ar.synthesize_csuite_report(state))
+    with mock.patch.object(nodes, "_llm_call", _boom):
+        upd = asyncio.run(nodes.synthesize_csuite_report(state))
     assert upd.get("quota_hint_s") == 1500.0, \
         "the 429's retry hint must reach the optimizer via state"
     assert "synthesis" in (upd.get("degraded_agents") or [])
@@ -520,8 +527,8 @@ def test_audit_429_threads_quota_hint():
              "retry_count": 0, "documents": ["Meta | Meta_Q4_2023.pdf | Page 1 revenue text"],
              "final_executive_report": "draft text",
              "degraded_agents": [], "evidence_records": []}
-    with mock.patch.object(ar, "_llm_call", _boom_audit):
-        upd = asyncio.run(ar.fact_checker_guard(state))
+    with mock.patch.object(nodes, "_llm_call", _boom_audit):
+        upd = asyncio.run(nodes.fact_checker_guard(state))
     assert upd.get("grounded") is False
     assert upd.get("outcome") == "unverified_system"
     assert upd.get("quota_hint_s") == pytest.approx(1003.104), \
@@ -589,7 +596,7 @@ def test_repairing_structured_passes_native(monkeypatch):
             assert include_raw is True
             return _Bound()
 
-    wrapped = provider._repairing_structured(_Engine(), ar.RouteDecision)
+    wrapped = provider._repairing_structured(_Engine(), provider.RouteDecision)
     r = asyncio.run(wrapped.ainvoke([("human", "q")]))
     assert r.destination == "vectorstore"
     assert wrapped.invoke([("human", "q")]).destination == "vectorstore"
@@ -637,7 +644,7 @@ This question is about Tesla
             calls["plain"] += 1
             return _Plain()
 
-    wrapped = provider._repairing_structured(_Engine(), ar.RouteDecision)
+    wrapped = provider._repairing_structured(_Engine(), provider.RouteDecision)
     r = asyncio.run(wrapped.ainvoke([("human", "q")]))
     assert r.destination == "vectorstore", "dict-path repair"
     r2 = wrapped.invoke([("human", "q")])
@@ -674,7 +681,7 @@ def test_repairing_structured_reraises_when_unrepairable(monkeypatch):
         def invoke(self, messages, config=None, **kw):
             return _Raw()
 
-    wrapped = provider._repairing_structured(_Engine(), ar.RouteDecision)
+    wrapped = provider._repairing_structured(_Engine(), provider.RouteDecision)
     with pytest.raises(ValueError):
         asyncio.run(wrapped.ainvoke([("human", "q")]))
     with pytest.raises(ValueError):
@@ -749,8 +756,8 @@ def test_exec_peer_failover_on_by_default(monkeypatch):
 
     import unittest.mock as mock
     monkeypatch.delenv("RAG_EXEC_PEER_FAILOVER", raising=False)
-    with mock.patch.object(ar, "_exec_peer_fallback", _fake_fallback):
-        asyncio.run(ar._llm_call(_Boom(), [("h", "q")], "synthesize"))
+    with mock.patch.object(nodes, "_exec_peer_fallback", _fake_fallback):
+        asyncio.run(nodes._llm_call(_Boom(), [("h", "q")], "synthesize"))
 
     assert rescued["n"] == 1, "unset flag must now escalate to the peer pool"
 
@@ -776,9 +783,9 @@ def test_exec_peer_failover_disabled_explicitly(monkeypatch):
 
     import unittest.mock as mock
     monkeypatch.setenv("RAG_EXEC_PEER_FAILOVER", "0")
-    with mock.patch.object(ar, "_exec_peer_fallback", _fake_fallback):
+    with mock.patch.object(nodes, "_exec_peer_fallback", _fake_fallback):
         with pytest.raises(Exception, match="429"):
-            asyncio.run(ar._llm_call(_Boom(), [("h", "q")], "synthesize"))
+            asyncio.run(nodes._llm_call(_Boom(), [("h", "q")], "synthesize"))
 
     assert rescued["n"] == 0, "explicit 0 must keep quota walls fail-closed"
 
@@ -802,9 +809,9 @@ def test_exec_peer_failover_rescues_quota_walls(monkeypatch):
 
     import unittest.mock as mock
     monkeypatch.setenv("RAG_EXEC_PEER_FAILOVER", "1")
-    with mock.patch.object(ar, "_exec_peer_fallback", _fake_fallback):
+    with mock.patch.object(nodes, "_exec_peer_fallback", _fake_fallback):
         result, collector = asyncio.run(
-            ar._llm_call(_Boom(), [("h", "q")], "synthesize"))
+            nodes._llm_call(_Boom(), [("h", "q")], "synthesize"))
     assert result.content == "rescued by peer"
 
 
@@ -827,9 +834,9 @@ def test_exec_peer_non_quota_never_escalates(monkeypatch):
 
     import unittest.mock as mock
     monkeypatch.setenv("RAG_EXEC_PEER_FAILOVER", "1")
-    with mock.patch.object(ar, "_exec_peer_fallback", _fake_fallback):
+    with mock.patch.object(nodes, "_exec_peer_fallback", _fake_fallback):
         with pytest.raises(Exception, match="500"):
-            asyncio.run(ar._llm_call(_Boom(), [("h", "q")], "audit"))
+            asyncio.run(nodes._llm_call(_Boom(), [("h", "q")], "audit"))
     assert rescued["n"] == 0, "non-quota failures must never touch peers"
 
 
@@ -837,7 +844,7 @@ def test_exec_peer_pool_is_allowlist_only():
     """The peer pool is an explicit vetted allowlist — never the general
     failover registry, never 8B/20B fleet models, never community lanes."""
     import adaptive_rag as ar
-    models = [p["model"] for p in ar._EXEC_PEER_POOL]
+    models = [p["model"] for p in nodes._EXEC_PEER_POOL]
     assert "nvidia/nemotron-3.5-super-vl-120b-a12b" in models
     assert "gemini-3.5-flash" in models
 
@@ -881,8 +888,8 @@ def test_exec_peer_rescue_returns_schema_object(monkeypatch):
     monkeypatch.setenv("NIM_API_KEY", "test-key")
 
     async def _go():
-        return await ar._exec_peer_fallback([("h", "q")], "audit",
-                                            schema=ar.GroundingCheck)
+        return await nodes._exec_peer_fallback([("h", "q")], "audit",
+                                            schema=provider.GroundingCheck)
 
     result, collector = asyncio.run(_go())
     assert result.grounded is True
@@ -910,8 +917,8 @@ def test_exec_peer_unparseable_structured_output_next_peer(monkeypatch):
     monkeypatch.setenv("NIM_API_KEY", "test-key")
     monkeypatch.setenv("GEMINI_API_KEY", "test-key")
     # Both peers unparseable -> no rescue -> fail-closed path upstream.
-    result = asyncio.run(ar._exec_peer_fallback([("h", "q")], "audit",
-                                                schema=ar.GroundingCheck))
+    result = asyncio.run(nodes._exec_peer_fallback([("h", "q")], "audit",
+                                                schema=provider.GroundingCheck))
     assert result is None
 
 
@@ -931,11 +938,11 @@ def test_quota_walls_do_not_trip_global_circuit(monkeypatch):
     import unittest.mock as mock
     monkeypatch.setenv("RAG_EXEC_PEER_FAILOVER", "1")
     before = provider._circuit.failures
-    with mock.patch.object(ar, "_exec_peer_fallback",
+    with mock.patch.object(nodes, "_exec_peer_fallback",
                            lambda m, s, schema=None: _none_async()):
         for _ in range(3):
             with pytest.raises(Exception, match="429"):
-                asyncio.run(ar._llm_call(_AlwaysQuotaWalled(),
+                asyncio.run(nodes._llm_call(_AlwaysQuotaWalled(),
                                          [("h", "q")], "audit"))
     assert provider._circuit.failures == before, \
         "quota walls must never count toward the global circuit"
@@ -958,7 +965,7 @@ def test_non_quota_failures_still_trip_circuit():
     before = provider._circuit.failures
     for _ in range(2):
         with pytest.raises(Exception, match="500"):
-            asyncio.run(ar._llm_call(_Always500(), [("h", "q")], "audit"))
+            asyncio.run(nodes._llm_call(_Always500(), [("h", "q")], "audit"))
     assert provider._circuit.failures == before + 2
 
 
@@ -973,20 +980,20 @@ def test_per_model_usage_tracking():
         output_tokens = 700
         calls = 2
 
-    ar._MODEL_USAGE.clear()
-    ar._track_model_usage("openai/gpt-oss-120b", _FakeCollector())
-    ar._track_model_usage("openai/gpt-oss-120b", _FakeCollector())
-    ar._track_model_usage("qwen/qwen3.8-27b", _FakeCollector())
+    provider._MODEL_USAGE.clear()
+    provider._track_model_usage("openai/gpt-oss-120b", _FakeCollector())
+    provider._track_model_usage("openai/gpt-oss-120b", _FakeCollector())
+    provider._track_model_usage("qwen/qwen3.8-27b", _FakeCollector())
 
-    mu = ar._MODEL_USAGE
+    mu = provider._MODEL_USAGE
     assert "openai/gpt-oss-120b" in mu and "qwen/qwen3.8-27b" in mu
     assert mu["openai/gpt-oss-120b"]["input"] >= 10000
     assert mu["openai/gpt-oss-120b"]["calls"] >= 2
     assert mu["qwen/qwen3.8-27b"]["input"] >= 5000
 
     # Reset behavior
-    ar._MODEL_USAGE.clear()
-    assert ar._MODEL_USAGE == {}
+    provider._MODEL_USAGE.clear()
+    assert provider._MODEL_USAGE == {}
 
 
 # ==================== specialist pruning default (2026-09-13) ================
@@ -1025,8 +1032,8 @@ def test_specialist_pruning_default_on_with_escape_hatch():
     # default (env unset): router selection scopes the fleet
     with mock.patch.dict(os.environ, {"RAG_SPECIALIST_PRUNING": ""},
                          clear=False), \
-         mock.patch.object(ar, "_specialist", _spy_specialist):
-        upd = asyncio.run(ar.execute_specialist_fleet(state))
+         mock.patch.object(nodes, "_specialist", _spy_specialist):
+        upd = asyncio.run(nodes.execute_specialist_fleet(state))
     assert list(seen) == ["financial"], \
         "pruning must be default-on: only the selected specialist runs"
     assert seen_tenants == {"financial": {"default"}}, \
@@ -1036,8 +1043,8 @@ def test_specialist_pruning_default_on_with_escape_hatch():
     seen.clear()
     with mock.patch.dict(os.environ, {"RAG_SPECIALIST_PRUNING": "0"},
                          clear=False), \
-         mock.patch.object(ar, "_specialist", _spy_specialist):
-        asyncio.run(ar.execute_specialist_fleet(state))
+         mock.patch.object(nodes, "_specialist", _spy_specialist):
+        asyncio.run(nodes.execute_specialist_fleet(state))
     assert set(seen) == {"financial", "risk", "product"}, \
         "RAG_SPECIALIST_PRUNING=0 must restore the full fleet"
 
@@ -1065,8 +1072,8 @@ def test_structured_wrapper_carries_schema_for_failover():
         def with_structured_output(self, schema, include_raw=False):
             return _FakeBound()
 
-    wrapper = provider._repairing_structured(_FakeEngine(), ar.RouteDecision)
-    assert getattr(wrapper, "_rag_schema", None) is ar.RouteDecision, \
+    wrapper = provider._repairing_structured(_FakeEngine(), provider.RouteDecision)
+    assert getattr(wrapper, "_rag_schema", None) is provider.RouteDecision, \
         "the failover runner discovers the schema via _rag_schema"
 
     # route_question: a raw AIMessage-like decision must fail-closed, not crash
@@ -1077,8 +1084,8 @@ def test_structured_wrapper_carries_schema_for_failover():
         return _FakeAIMessage(), provider.UsageCollector()
 
     import unittest.mock as mock
-    with mock.patch.object(ar, "_llm_call", _raw_llm):
-        upd = asyncio.run(ar.route_question({
+    with mock.patch.object(nodes, "_llm_call", _raw_llm):
+        upd = asyncio.run(nodes.route_question({
             "original_question": "What was Apple revenue in Q4 2023?"}))
     assert upd.get("route") == "out_of_domain", \
         "a non-schema router response must fail-closed to refusal, never crash"
@@ -1098,3 +1105,7 @@ def test_backup_engine_rebound_to_primary_schema():
     assert "_rag_schema" in src and "_structured_backup_cache" in src, \
         "the failover backup loop must re-bind raw backups to the " \
         "primary's schema (_rag_schema) via the structured cache"
+
+
+
+

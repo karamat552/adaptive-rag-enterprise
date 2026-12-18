@@ -17,6 +17,13 @@ import pytest
 
 import adaptive_rag as ar
 import provider
+import nodes
+import provider
+import nodes
+import provider
+import nodes
+import provider
+import nodes
 
 
 def _state(n_docs: int) -> dict:
@@ -64,7 +71,7 @@ def _run_synth(monkeypatch, settings, n_docs, captured):
         captured["system_prompt"] = messages[0][1]
         return _FakeResponse(), _FakeUsage()
 
-    monkeypatch.setattr(ar, "_llm_call", _fake_llm)
+    monkeypatch.setattr(nodes, "_llm_call", _fake_llm)
 
     class _FakeEngine:
         max_tokens = None
@@ -78,7 +85,7 @@ def _run_synth(monkeypatch, settings, n_docs, captured):
     provider._S = settings
     try:
         state = _state(n_docs)
-        out = asyncio.run(ar.synthesize_csuite_report(state))
+        out = asyncio.run(nodes.synthesize_csuite_report(state))
     finally:
         provider._S = saved_settings
     return out, captured
@@ -123,3 +130,7 @@ def test_cap_pairs_documents_and_evidence(monkeypatch):
     for absent in ("chunk 3:", "chunk 4:", "chunk 9:"):
         assert absent not in evidence_section, \
             f"{absent} leaked past the cap"
+
+
+
+

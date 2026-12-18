@@ -19,6 +19,9 @@ Offline: reads the battery JSON only; no DB, no network, no keys.
 """
 import json
 from pathlib import Path
+import state
+import state
+import state
 
 BATTERY = Path(__file__).resolve().parent.parent / "tests" / \
     "battery_phase1_preregistered.json"
@@ -96,3 +99,6 @@ def test_every_question_has_a_class():
     must carry one."""
     for q in _spec()["questions"]:
         assert q.get("class"), f"{q['id']} has no class"
+
+
+

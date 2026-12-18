@@ -19,6 +19,9 @@ import pytest
 
 import adaptive_rag as ar
 import provider
+import provider
+import provider
+import provider
 
 
 class _FakeChat:
@@ -183,3 +186,7 @@ def test_health_reports_audit_model_and_pin_state():
     h = ar.get_health()
     assert h["models"]["audit"] == "test-audit-model"
     assert h["failover"]["executive_pinned"] is False
+
+
+
+

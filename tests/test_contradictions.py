@@ -26,6 +26,14 @@ if not (os.getenv("DB_DATABASE_URL") or os.getenv("NEON_DATABASE_URL")
     os.environ["DB_DATABASE_URL"] = "postgresql://unit:unit@localhost:5432/unit"
 
 import pytest  # noqa: E402
+import nodes
+import provider
+import provider
+import nodes
+import provider
+import nodes
+import provider
+import nodes
 
 
 # ============================== mention extraction =========================
@@ -226,7 +234,7 @@ def test_route_after_cross_check_sharpen_kill_switch(monkeypatch):
     assert route_after_cross_check(
         _mk_state(contradictions=contr, contradiction_retry=0)) == "csuite_synth"
     # Flag ON: the ADR-007 bounded retry is restored
-    monkeypatch.setattr(ar.get_settings(), "contradiction_sharpen", True)
+    monkeypatch.setattr(provider.get_settings(), "contradiction_sharpen", True)
     assert route_after_cross_check(
         _mk_state(contradictions=contr, contradiction_retry=0)) == "sharpen"
 
@@ -263,13 +271,13 @@ def test_synthesis_gets_consistency_alert_on_conflict(monkeypatch):
 
     async def _spy_llm(runnable, messages, stage, **kw):
         captured["messages"] = messages
-        return _Resp(), ar.UsageCollector()
+        return _Resp(), provider.UsageCollector()
 
-    monkeypatch.setattr(ar, "_llm_call", _spy_llm)
+    monkeypatch.setattr(nodes, "_llm_call", _spy_llm)
     state = _mk_state(contradictions=contr,
                       financial_report="rev $22,314M",
                       product_report="rev $23.1B")
-    upd = asyncio.run(ar.synthesize_csuite_report(state))
+    upd = asyncio.run(nodes.synthesize_csuite_report(state))
     assert upd["final_executive_report"] == "brief"
     human = captured["messages"][1][1]
     assert "SOURCE CONSISTENCY ALERT" in human
@@ -288,10 +296,10 @@ def test_synthesis_clean_run_notes_no_contradictions(monkeypatch):
 
     async def _spy_llm(runnable, messages, stage, **kw):
         captured["messages"] = messages
-        return _Resp(), ar.UsageCollector()
+        return _Resp(), provider.UsageCollector()
 
-    monkeypatch.setattr(ar, "_llm_call", _spy_llm)
-    upd = asyncio.run(ar.synthesize_csuite_report(_mk_state(
+    monkeypatch.setattr(nodes, "_llm_call", _spy_llm)
+    upd = asyncio.run(nodes.synthesize_csuite_report(_mk_state(
         financial_report="rev $22,314M")))
     human = captured["messages"][1][1]
     assert "No cross-specialist contradictions detected" in human
@@ -518,3 +526,7 @@ def test_span_construction_exactness_arithmetic():
         assert transcript[a:b] == p.strip()
     # Duplicate text across pages is a NON-issue: spans are assigned, never
     # searched — same text at two offsets yields two distinct recorded spans.
+
+
+
+

@@ -22,6 +22,10 @@ Run:  pytest tests/test_ledger_fidelity.py -v
 """
 import os
 from pathlib import Path
+import gates
+import gates
+import gates
+import gates
 
 # Same dummy-guard pattern as tests/test_guard_preaudit.py (bare CI).
 if not (os.getenv("DB_DATABASE_URL") or os.getenv("NEON_DATABASE_URL")
@@ -80,9 +84,9 @@ def test_rebuild_enumerates_exactly_the_cited_indices():
     import adaptive_rag as ar
 
     fixed = rebuild_verified_ledger(_observed_failure_draft(), _records(14))
-    body, ledger = ar.split_ledger(fixed)
+    body, ledger = gates.split_ledger(fixed)
 
-    assert ledger_row_indices(ledger) == ar.cited_indices(body) == list(range(1, 15))
+    assert ledger_row_indices(ledger) == gates.cited_indices(body) == list(range(1, 15))
 
 
 def test_rebuild_is_idempotent():
@@ -99,8 +103,8 @@ def test_rebuild_does_not_touch_the_prose_body():
     import adaptive_rag as ar
 
     draft = _observed_failure_draft()
-    body_before, _ = ar.split_ledger(draft)
-    body_after, _ = ar.split_ledger(rebuild_verified_ledger(draft, _records(14)))
+    body_before, _ = gates.split_ledger(draft)
+    body_after, _ = gates.split_ledger(rebuild_verified_ledger(draft, _records(14)))
 
     assert body_after.strip() == body_before.strip()
 
@@ -152,3 +156,7 @@ def test_ascii_citation_brackets_are_honoured():
     fixed = rebuild_verified_ledger("Revenue grew [3] and [7].", _records(8))
 
     assert ledger_fidelity_gap(fixed) is None
+
+
+
+

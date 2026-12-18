@@ -31,6 +31,14 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import pytest  # noqa: E402
 
 import adaptive_rag as ar  # noqa: E402
+import nodes
+import provider
+import provider
+import nodes
+import provider
+import nodes
+import provider
+import nodes
 
 
 class _Dead:
@@ -72,8 +80,8 @@ def _state(question="What was Tesla total automotive revenues in Q4 2023?",
 def test_chaos_db_dead_at_cache_lookup(monkeypatch):
     async def _boom_db(fn, *a, **k):
         raise RuntimeError("connection pool dead (chaos)")
-    monkeypatch.setattr(ar, "_db_call", _boom_db)
-    upd = asyncio.run(ar.check_cache_node(_state()))
+    monkeypatch.setattr(nodes, "_db_call", _boom_db)
+    upd = asyncio.run(nodes.check_cache_node(_state()))
     assert upd.get("cached_hit") is False, \
         "cache-lookup death must degrade to MISS, never crash"
 
@@ -82,9 +90,9 @@ def test_chaos_db_dead_at_cache_lookup(monkeypatch):
 def test_chaos_specialist_retrieval_dead(monkeypatch):
     async def _dead_search(*a, **k):
         raise RuntimeError("pgvector dead (chaos)")
-    monkeypatch.setattr(ar, "_multi_query_search", _dead_search)
+    monkeypatch.setattr(nodes, "_multi_query_search", _dead_search)
     state = _state()
-    out = asyncio.run(ar._specialist(
+    out = asyncio.run(nodes._specialist(
         "financial", "Extract figures.", "financial",
         "tesla automotive revenue", "What was Tesla revenue?"))
     assert out.get("records") == [], \
@@ -103,8 +111,8 @@ def test_chaos_specialist_retrieval_dead(monkeypatch):
 def test_chaos_router_dead(monkeypatch):
     async def _dead_llm(*a, **k):
         raise RuntimeError("router dead (chaos)")
-    monkeypatch.setattr(ar, "_llm_call", _dead_llm)
-    upd = asyncio.run(ar.route_question(_state()))
+    monkeypatch.setattr(nodes, "_llm_call", _dead_llm)
+    upd = asyncio.run(nodes.route_question(_state()))
     assert upd.get("route") == "out_of_domain", \
         "router death must fail-closed to refusal routing"
     assert upd.get("router_unavailable") is True, \
@@ -120,10 +128,10 @@ def test_router_outage_refusal_names_the_true_cause(monkeypatch):
     (same rule the audit stage got for audit_unavailable)."""
     async def _dead_llm(*a, **k):
         raise RuntimeError("GROQ_API_KEY missing (RAG_PROVIDER=groq).")
-    monkeypatch.setattr(ar, "_llm_call", _dead_llm)
-    upd = asyncio.run(ar.route_question(_state()))
+    monkeypatch.setattr(nodes, "_llm_call", _dead_llm)
+    upd = asyncio.run(nodes.route_question(_state()))
     assert upd.get("router_unavailable") is True
-    out = asyncio.run(ar.cannot_answer({**upd, **_state()}))
+    out = asyncio.run(nodes.cannot_answer({**upd, **_state()}))
     text = out["final_executive_report"]
     assert "outside the scope" not in text, \
         "a router outage must never be reported as an out-of-domain verdict"
@@ -135,7 +143,7 @@ def test_genuine_out_of_domain_still_reads_as_out_of_domain(monkeypatch):
     """The marker must not leak into real out-of-domain verdicts: when the
     router RUNS and says out_of_domain, the caller still gets the scope
     message it has always gotten."""
-    out = asyncio.run(ar.cannot_answer(_state()))
+    out = asyncio.run(nodes.cannot_answer(_state()))
     assert "outside the scope" in out["final_executive_report"]
     assert out["outcome"] == "out_of_domain"
 
@@ -145,7 +153,7 @@ def test_chaos_one_specialist_dead_audit_autofails(monkeypatch):
     state = _state()
     state["degraded_agents"] = ["financial"]
     state["final_executive_report"] = "Draft with figures [1]."
-    upd = asyncio.run(ar.fact_checker_guard(state))
+    upd = asyncio.run(nodes.fact_checker_guard(state))
     assert upd.get("grounded") is False
     assert upd.get("outcome") == "unverified_system", \
         "a degraded run must auto-fail the audit — never certify"
@@ -155,10 +163,10 @@ def test_chaos_one_specialist_dead_audit_autofails(monkeypatch):
 def test_chaos_synthesis_dead(monkeypatch):
     async def _dead_llm(*a, **k):
         raise RuntimeError("synthesis dead (chaos)")
-    monkeypatch.setattr(ar, "_llm_call", _dead_llm)
+    monkeypatch.setattr(nodes, "_llm_call", _dead_llm)
     state = _state()
-    upd = asyncio.run(ar.synthesize_csuite_report(state))
-    assert upd.get("final_executive_report") == ar._QUARANTINE, \
+    upd = asyncio.run(nodes.synthesize_csuite_report(state))
+    assert upd.get("final_executive_report") == provider._QUARANTINE, \
         "synthesis death must produce the sentinel, not a partial draft"
     assert "synthesis" in (upd.get("degraded_agents") or [])
 
@@ -167,13 +175,13 @@ def test_chaos_synthesis_dead(monkeypatch):
 def test_chaos_auditor_dead_never_certifies(monkeypatch):
     async def _dead_llm(*a, **k):
         raise RuntimeError("auditor dead (chaos)")
-    monkeypatch.setattr(ar, "_llm_call", _dead_llm)
-    monkeypatch.setattr(ar, "save_to_semantic_cache", lambda *a, **k: None)
-    monkeypatch.setattr(ar, "save_verification_receipt", lambda *a, **k: None)
+    monkeypatch.setattr(nodes, "_llm_call", _dead_llm)
+    monkeypatch.setattr(nodes, "save_to_semantic_cache", lambda *a, **k: None)
+    monkeypatch.setattr(nodes, "save_verification_receipt", lambda *a, **k: None)
     state = _state()
     state["final_executive_report"] = (
         "Tesla automotive revenue was $21,563 million in Q4 2023 [1].")
-    upd = asyncio.run(ar.fact_checker_guard(state))
+    upd = asyncio.run(nodes.fact_checker_guard(state))
     assert upd.get("grounded") is False, (
         "THE core invariant: an unverifiable draft NEVER certifies, even "
         "when the content happens to be correct")
@@ -191,3 +199,7 @@ def test_chaos_no_degraded_path_ever_certifies():
     # completeness argument: grounded=True is reachable ONLY from the
     # is_safe branch in fact_checker_guard, which requires a LIVE auditor
     # verdict over an UNDEGRADED draft (both chaos-killed above).
+
+
+
+

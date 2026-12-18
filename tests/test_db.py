@@ -1,4 +1,4 @@
-﻿"""
+"""
 DB test suite.
 - UNIT tests: pure logic, no DB. Run everywhere.
 - INTEGRATION tests: marked 'integration', auto-skip unless BOTH the admin and
@@ -31,6 +31,10 @@ def _ensure_db_url_for_unit_tests() -> None:
 _ensure_db_url_for_unit_tests()
 
 import pytest  # noqa: E402
+import provider
+import provider
+import provider
+import provider
 
 integration = pytest.mark.integration
 
@@ -315,7 +319,7 @@ def test_cache_similarity_is_near_exact_only():
     import db as db_mod
 
     assert db_mod.get_settings().cache_similarity == 0.985
-    assert ar.get_settings().cache_similarity == 0.985, \
+    assert provider.get_settings().cache_similarity == 0.985, \
         "the two Settings objects must agree — check_cache_node passes " \
         "the adaptive_rag value into db.check_semantic_cache"
 
@@ -462,5 +466,9 @@ def test_health_check_healthy_requires_both_identities(monkeypatch):
     out = db.health_check()
     assert out["status"] == "healthy"
     assert out["runtime_identity"] == "ok"
+
+
+
+
 
 

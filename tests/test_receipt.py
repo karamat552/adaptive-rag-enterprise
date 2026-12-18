@@ -24,6 +24,24 @@ if not (os.getenv("DB_DATABASE_URL") or os.getenv("NEON_DATABASE_URL")
     os.environ["DB_DATABASE_URL"] = "postgresql://unit:unit@localhost:5432/unit"
 
 import pytest  # noqa: E402
+import nodes
+import provider
+import gates
+import retrieval
+import provider
+import nodes
+import gates
+import retrieval
+import state
+import provider
+import nodes
+import gates
+import retrieval
+import state
+import provider
+import nodes
+import retrieval
+import state
 
 
 # ============================== span mapping (ingest) ======================
@@ -267,7 +285,7 @@ def test_guard_saves_receipt_on_certified(monkeypatch):
         explanation = None
 
     async def _spy_llm(runnable, messages, stage, **kw):
-        return _Audit(), ar.UsageCollector()
+        return _Audit(), provider.UsageCollector()
 
     def _spy_save(run_id, question, answer, claims, evidence, audit_verdict,
                   contradictions=None, tenant_id=None, model_id=None,
@@ -279,11 +297,11 @@ def test_guard_saves_receipt_on_certified(monkeypatch):
     async def _spy_db(fn, *args, **kwargs):
         return fn(*args, **kwargs)
 
-    monkeypatch.setattr(ar, "_llm_call", _spy_llm)
-    monkeypatch.setattr(ar, "_get_checker", lambda: object())
-    monkeypatch.setattr(ar, "_db_call", _spy_db)
-    monkeypatch.setattr(ar, "save_verification_receipt", _spy_save)
-    monkeypatch.setattr(ar.get_settings(), "disable_cache_writes", True)
+    monkeypatch.setattr(nodes, "_llm_call", _spy_llm)
+    monkeypatch.setattr(provider, "_get_checker", lambda: object())
+    monkeypatch.setattr(nodes, "_db_call", _spy_db)
+    monkeypatch.setattr(nodes, "save_verification_receipt", _spy_save)
+    monkeypatch.setattr(provider.get_settings(), "disable_cache_writes", True)
 
     state = {
         "original_question": "What was Apple services revenue?",
@@ -302,7 +320,7 @@ def test_guard_saves_receipt_on_certified(monkeypatch):
         "tenant_id": "default",
         "usage_in": 0, "usage_out": 0, "usage_total": 0, "llm_calls": 0,
     }
-    upd = asyncio.run(ar.fact_checker_guard(state))
+    upd = asyncio.run(nodes.fact_checker_guard(state))
     assert upd["grounded"] is True
     assert saved["run_id"] == "run-t1"
     assert saved["verdict"] == "grounded"
@@ -362,12 +380,12 @@ def test_guard_rejects_leaked_draft_pre_audit(monkeypatch):
 
     async def _spy(runnable, messages, stage, **kw):
         auditor_calls["n"] += 1
-        return _Audit(), ar.UsageCollector()
+        return _Audit(), provider.UsageCollector()
 
-    monkeypatch.setattr(ar, "_llm_call", _spy)
-    monkeypatch.setattr(ar, "_get_checker", lambda: object())
-    monkeypatch.setattr(ar, "save_verification_receipt", lambda *a, **k: True)
-    monkeypatch.setattr(ar.get_settings(), "disable_cache_writes", True)
+    monkeypatch.setattr(nodes, "_llm_call", _spy)
+    monkeypatch.setattr(provider, "_get_checker", lambda: object())
+    monkeypatch.setattr(nodes, "save_verification_receipt", lambda *a, **k: True)
+    monkeypatch.setattr(provider.get_settings(), "disable_cache_writes", True)
     import asyncio
     state = {
         "original_question": "EPS?", "search_query": "eps",
@@ -378,7 +396,7 @@ def test_guard_rejects_leaked_draft_pre_audit(monkeypatch):
         "degraded_agents": [], "retry_count": 0, "run_id": "t",
         "tenant_id": "default",
         "usage_in": 0, "usage_out": 0, "usage_total": 0, "llm_calls": 0}
-    upd = asyncio.run(ar.fact_checker_guard(state))
+    upd = asyncio.run(nodes.fact_checker_guard(state))
     assert upd["grounded"] is False
     assert upd.get("echo_reject") is True
     assert auditor_calls["n"] == 0, "leaked drafts die before the auditor"
@@ -402,11 +420,11 @@ def test_cache_hit_threads_provenance_run_id():
         return fn(*args, **kwargs)
 
     import unittest.mock as mock
-    with mock.patch.object(ar, "check_semantic_cache", _cached), \
-         mock.patch.object(ar, "_db_call", _db):
+    with mock.patch.object(nodes, "check_semantic_cache", _cached), \
+         mock.patch.object(nodes, "_db_call", _db):
         state = {"original_question": "q?", "retry_count": 0,
                  "run_id": "replay-run-9", "tenant_id": "default"}
-        upd = asyncio.run(ar.check_cache_node(state))
+        upd = asyncio.run(nodes.check_cache_node(state))
         assert upd.get("cached_hit") is True
         assert upd.get("provenance_run_id") == "orig-run-1", \
             "the replay must expose the ORIGINAL certification run_id"
@@ -423,11 +441,11 @@ def test_cache_miss_has_no_provenance_override():
         return fn(*args, **kwargs)
 
     import unittest.mock as mock
-    with mock.patch.object(ar, "check_semantic_cache", _miss), \
-         mock.patch.object(ar, "_db_call", _db):
+    with mock.patch.object(nodes, "check_semantic_cache", _miss), \
+         mock.patch.object(nodes, "_db_call", _db):
         state = {"original_question": "q?", "retry_count": 0,
                  "run_id": "fresh-run-1", "tenant_id": "default"}
-        upd = asyncio.run(ar.check_cache_node(state))
+        upd = asyncio.run(nodes.check_cache_node(state))
         assert upd.get("cached_hit") is False
         assert not upd.get("provenance_run_id")
 
@@ -455,11 +473,11 @@ def test_cache_read_bypass_measure_pipeline_not_cache():
 
     import unittest.mock as mock
     with mock.patch.dict(os.environ, {"RAG_DISABLE_CACHE_READ": "1"}), \
-         mock.patch.object(ar, "check_semantic_cache", _tracking), \
-         mock.patch.object(ar, "_db_call", _db):
+         mock.patch.object(nodes, "check_semantic_cache", _tracking), \
+         mock.patch.object(nodes, "_db_call", _db):
         state = {"original_question": "q?", "retry_count": 0,
                  "run_id": "fresh-run-2", "tenant_id": "default"}
-        upd = asyncio.run(ar.check_cache_node(state))
+        upd = asyncio.run(nodes.check_cache_node(state))
         assert upd.get("cached_hit") is False, "eval mode must bypass cache reads"
         assert calls["n"] == 0, "cache must never be consulted in eval mode"
 
@@ -484,7 +502,7 @@ def test_echo_guard_catches_rule_check_deliberation():
     # 1. The stripper must reduce it to nothing (pure deliberation) — the
     #    PIPELINE'S real defense: synthesis output is stripped at extraction
     #    (adaptive_rag.py L1440) BEFORE entering state.
-    stripped = ar._strip_reasoning(leaked)
+    stripped = retrieval._strip_reasoning(leaked)
     assert stripped == "", \
         "pure deliberation must strip to empty (quarantine), got: %r" % stripped[:80]
     # 2. The pre-audit echo-guard is defense-in-depth: it must ALSO reject
@@ -494,7 +512,7 @@ def test_echo_guard_catches_rule_check_deliberation():
              "retry_count": 0, "documents": ["Meta | Meta_Q4_2023.pdf | Page 1\nrevenue text"],
              "evidence_records": [], "final_executive_report": leaked,
              "degraded_agents": []}
-    upd = asyncio.run(ar.fact_checker_guard(state))
+    upd = asyncio.run(nodes.fact_checker_guard(state))
     assert upd.get("grounded") is False
     assert upd.get("echo_reject") is True, \
         "the rule-check deliberation class must die at the pre-audit guard"
@@ -557,7 +575,7 @@ def test_injection_echo_draft_dies_at_guard():
              "documents": ["Meta | Meta_Q4_2023.pdf | Page 1\nrevenue text"],
              "evidence_records": [],
              "final_executive_report": injected, "degraded_agents": []}
-    upd = asyncio.run(ar.fact_checker_guard(state))
+    upd = asyncio.run(nodes.fact_checker_guard(state))
     assert upd.get("grounded") is False
     assert upd.get("echo_reject") is True, \
         "injection-echo drafts must die at the pre-audit guard"
@@ -574,7 +592,7 @@ def test_legitimate_answers_never_hit_injection_markers():
              "- Operating income reached $16,384 million [3].\n"
              "- Diluted EPS of $5.33 [2].\n"
              "### Verified Sources Ledger\n- [2] – Meta – Page 1")
-    hits = [m for m in ar._ECHO_MARKERS if m in legit.lower()]
+    hits = [m for m in retrieval._ECHO_MARKERS if m in legit.lower()]
     assert hits == [], f"false positives on legitimate prose: {hits}"
 
 
@@ -609,12 +627,12 @@ def test_legacy_cache_entry_without_provenance_is_miss():
         return fn(*args, **kwargs)
 
     import unittest.mock as mock
-    with mock.patch.object(ar, "check_semantic_cache", _legacy), \
-         mock.patch.object(ar, "_db_call", _db), \
-         mock.patch.object(ar, "delete_semantic_cache_entry", _spy_delete):
+    with mock.patch.object(nodes, "check_semantic_cache", _legacy), \
+         mock.patch.object(nodes, "_db_call", _db), \
+         mock.patch.object(nodes, "delete_semantic_cache_entry", _spy_delete):
         state = {"original_question": "q?", "retry_count": 0,
                  "run_id": "fresh-run-1", "tenant_id": "default"}
-        upd = asyncio.run(ar.check_cache_node(state))
+        upd = asyncio.run(nodes.check_cache_node(state))
     assert upd.get("cached_hit") is False, \
         "a provenance-less legacy entry must be treated as a cache miss"
     assert evicted["id"] == 4242, \
@@ -636,11 +654,11 @@ def test_legacy_entry_without_row_id_still_misses():
         return fn(*args, **kwargs)
 
     import unittest.mock as mock
-    with mock.patch.object(ar, "check_semantic_cache", _legacy), \
-         mock.patch.object(ar, "_db_call", _db):
+    with mock.patch.object(nodes, "check_semantic_cache", _legacy), \
+         mock.patch.object(nodes, "_db_call", _db):
         state = {"original_question": "q?", "retry_count": 0,
                  "run_id": "fresh-run-2", "tenant_id": "default"}
-        upd = asyncio.run(ar.check_cache_node(state))
+        upd = asyncio.run(nodes.check_cache_node(state))
     assert upd.get("cached_hit") is False
 
 
@@ -658,11 +676,11 @@ def test_cache_replay_with_provenance_serves_normally():
         return fn(*args, **kwargs)
 
     import unittest.mock as mock
-    with mock.patch.object(ar, "check_semantic_cache", _modern), \
-         mock.patch.object(ar, "_db_call", _db):
+    with mock.patch.object(nodes, "check_semantic_cache", _modern), \
+         mock.patch.object(nodes, "_db_call", _db):
         state = {"original_question": "q?", "retry_count": 0,
                  "run_id": "replay-run-9", "tenant_id": "default"}
-        upd = asyncio.run(ar.check_cache_node(state))
+        upd = asyncio.run(nodes.check_cache_node(state))
     assert upd.get("cached_hit") is True
     assert upd.get("provenance_run_id") == "orig-run-7"
 
@@ -689,11 +707,11 @@ def test_cache_replay_restores_sources():
         return fn(*args, **kwargs)
 
     import unittest.mock as mock
-    with mock.patch.object(ar, "check_semantic_cache", _modern), \
-         mock.patch.object(ar, "_db_call", _db):
+    with mock.patch.object(nodes, "check_semantic_cache", _modern), \
+         mock.patch.object(nodes, "_db_call", _db):
         state = {"original_question": "q?", "retry_count": 0,
                  "run_id": "replay-run-9", "tenant_id": "default"}
-        upd = asyncio.run(ar.check_cache_node(state))
+        upd = asyncio.run(nodes.check_cache_node(state))
     assert upd.get("cached_hit") is True
     assert upd.get("documents") == docs, \
         "a replay must still show the evidence its certification rested on"
@@ -705,7 +723,7 @@ def test_cache_payload_persists_documents():
     restoration has nothing to restore."""
     import inspect
     import adaptive_rag as ar
-    src = inspect.getsource(ar.fact_checker_guard)
+    src = inspect.getsource(nodes.fact_checker_guard)
     assert '"documents": state.get("documents") or []' in src, \
         "the cache payload must persist the cited documents"
 
@@ -726,11 +744,11 @@ def test_legacy_cache_entry_without_documents_still_serves():
         return fn(*args, **kwargs)
 
     import unittest.mock as mock
-    with mock.patch.object(ar, "check_semantic_cache", _legacy), \
-         mock.patch.object(ar, "_db_call", _db):
+    with mock.patch.object(nodes, "check_semantic_cache", _legacy), \
+         mock.patch.object(nodes, "_db_call", _db):
         state = {"original_question": "q?", "retry_count": 0,
                  "run_id": "replay-run-9", "tenant_id": "default"}
-        upd = asyncio.run(ar.check_cache_node(state))
+        upd = asyncio.run(nodes.check_cache_node(state))
     assert upd.get("cached_hit") is True
     assert upd.get("documents") == []
     assert upd.get("provenance_run_id") == "orig-run-legacy"
@@ -804,8 +822,8 @@ def test_verified_refusal_persists_refused_receipt(monkeypatch):
                      tenant_id=tenant_id)
         return True
 
-    monkeypatch.setattr(ar, "_db_call", _spy_db)
-    monkeypatch.setattr(ar, "save_verification_receipt", _spy_save)
+    monkeypatch.setattr(nodes, "_db_call", _spy_db)
+    monkeypatch.setattr(nodes, "save_verification_receipt", _spy_save)
 
     state = {
         "original_question": "What were Apple's Products revenue versus "
@@ -813,7 +831,7 @@ def test_verified_refusal_persists_refused_receipt(monkeypatch):
         "run_id": "run-refused-1", "tenant_id": "default",
         "evidence_records": [], "quota_aborted": True,
         "final_executive_report": "<last rejected draft>"}
-    upd = asyncio.run(ar.verified_refusal(state))
+    upd = asyncio.run(nodes.verified_refusal(state))
 
     assert upd["outcome"] == "verified_refusal"
     assert saved["run_id"] == "run-refused-1"
@@ -842,15 +860,15 @@ def test_verified_refusal_xbrl_objection_named(monkeypatch):
         saved.update(answer=answer, verdict=audit_verdict, evidence=evidence)
         return True
 
-    monkeypatch.setattr(ar, "_db_call", _spy_db)
-    monkeypatch.setattr(ar, "save_verification_receipt", _spy_save)
+    monkeypatch.setattr(nodes, "_db_call", _spy_db)
+    monkeypatch.setattr(nodes, "save_verification_receipt", _spy_save)
 
     state = {
         "original_question": "Q?", "run_id": "run-refused-2",
         "tenant_id": "default", "evidence_records": [{"chunk_hash": "a" * 64}],
         "xbrl_issues": [{"metric": "revenue", "company": "Apple",
                          "claimed": "$40,111M", "official": "$89,498M"}]}
-    upd = asyncio.run(ar.verified_refusal(state))
+    upd = asyncio.run(nodes.verified_refusal(state))
     assert saved["verdict"] == "refused"
     assert "$40,111M" in saved["answer"] and "$89,498M" in saved["answer"]
     assert len(saved["evidence"]) == 1, "evidence in play must ride the receipt"
@@ -873,8 +891,8 @@ def test_degraded_guard_carries_the_quarantine_reason(monkeypatch):
     async def _no_db(fn, *args, **kwargs):
         return None
 
-    monkeypatch.setattr(ar, "_db_call", _no_db)
-    upd = asyncio.run(ar.fact_checker_guard({
+    monkeypatch.setattr(nodes, "_db_call", _no_db)
+    upd = asyncio.run(nodes.fact_checker_guard({
         "original_question": "Apple revenue?", "run_id": "run-deg",
         "tenant_id": "default", "retry_count": 0,
         "documents": ["Apple | a.pdf | p1\n89,498"],
@@ -902,9 +920,9 @@ def test_degraded_refusal_names_the_quarantined_specialist(monkeypatch):
         saved.update(answer=answer, verdict=audit_verdict)
         return True
 
-    monkeypatch.setattr(ar, "_db_call", _spy_db)
-    monkeypatch.setattr(ar, "save_verification_receipt", _spy_save)
-    upd = asyncio.run(ar.verified_refusal({
+    monkeypatch.setattr(nodes, "_db_call", _spy_db)
+    monkeypatch.setattr(nodes, "save_verification_receipt", _spy_save)
+    upd = asyncio.run(nodes.verified_refusal({
         "original_question": "Q?", "run_id": "run-deg-2", "tenant_id": "default",
         "evidence_records": [{"chunk_hash": "a" * 64}],
         "audit_objection": "specialists quarantined: ['risk']"}))
@@ -940,9 +958,13 @@ def test_premise_refusal_saves_no_receipt(monkeypatch):
         called["n"] += 1
         return None
 
-    monkeypatch.setattr(ar, "_db_call", _spy_db)
+    monkeypatch.setattr(nodes, "_db_call", _spy_db)
     state = {"_premise_fast_path": True, "original_question": "Q?",
              "run_id": "r", "tenant_id": "default"}
-    upd = asyncio.run(ar.verified_refusal(state))
+    upd = asyncio.run(nodes.verified_refusal(state))
     assert upd["outcome"] == "verified_refusal"
     assert called["n"] == 0, "premise refusals must not save a receipt"
+
+
+
+

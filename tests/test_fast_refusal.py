@@ -18,6 +18,8 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+import nodes
+
 from fast_refusal import (corpus_max_year, fast_refusal_reason,  # noqa: E402
                           parse_period_years)
 
@@ -110,13 +112,13 @@ def _patch_db(monkeypatch, periods=PERIODS, fail=False):
         if fail:
             raise RuntimeError("db down")
         return periods
-    monkeypatch.setattr(ar, "_db_call", fake_db_call)
+    monkeypatch.setattr(nodes, "_db_call", fake_db_call)
 
 
 def test_node_fast_refuses_beyond_coverage_question(monkeypatch):
     import adaptive_rag as ar
     _patch_db(monkeypatch)
-    out = asyncio.run(ar.premise_fast_path(
+    out = asyncio.run(nodes.premise_fast_path(
         _state("What was Apple's revenue in Q4 2024?")))
     assert out["outcome"] == "verified_refusal"
     assert out["grounded"] is False
@@ -126,7 +128,7 @@ def test_node_fast_refuses_beyond_coverage_question(monkeypatch):
 def test_node_falls_through_on_past_period(monkeypatch):
     import adaptive_rag as ar
     _patch_db(monkeypatch)
-    out = asyncio.run(ar.premise_fast_path(
+    out = asyncio.run(nodes.premise_fast_path(
         _state("What was Apple's revenue in Q1 2023?")))
     assert out == {}, "ambiguous periods must reach the full pipeline"
 
@@ -134,7 +136,7 @@ def test_node_falls_through_on_past_period(monkeypatch):
 def test_node_falls_through_on_db_error(monkeypatch):
     import adaptive_rag as ar
     _patch_db(monkeypatch, fail=True)
-    out = asyncio.run(ar.premise_fast_path(
+    out = asyncio.run(nodes.premise_fast_path(
         _state("What was Apple's revenue in Q4 2024?")))
     assert out == {}, "infrastructure failure must never fabricate a refusal"
 
@@ -142,6 +144,13 @@ def test_node_falls_through_on_db_error(monkeypatch):
 def test_node_skips_non_vectorstore_routes(monkeypatch):
     import adaptive_rag as ar
     _patch_db(monkeypatch)
-    out = asyncio.run(ar.premise_fast_path(
+    out = asyncio.run(nodes.premise_fast_path(
         _state("What was Apple's revenue in Q4 2024?", route="general_knowledge")))
     assert out == {}
+
+
+
+
+
+
+

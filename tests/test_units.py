@@ -27,6 +27,14 @@ if not (os.getenv("DB_DATABASE_URL") or os.getenv("NEON_DATABASE_URL")
     os.environ["DB_DATABASE_URL"] = "postgresql://unit:unit@localhost:5432/unit"
 
 import pytest  # noqa: E402
+import nodes
+import provider
+import provider
+import nodes
+import provider
+import nodes
+import provider
+import nodes
 
 
 # Real corpus table-chunk shape (Tesla_Q4_2023.pdf p4, verbatim structure).
@@ -168,13 +176,13 @@ def test_guard_fail_closes_on_scale_lie_before_auditor(monkeypatch):
 
     async def _spy_llm(runnable, messages, stage, **kw):
         auditor_calls["n"] += 1
-        return _Audit(), ar.UsageCollector()
+        return _Audit(), provider.UsageCollector()
 
-    monkeypatch.setattr(ar, "_llm_call", _spy_llm)
-    monkeypatch.setattr(ar, "_get_checker", lambda: object())
-    monkeypatch.setattr(ar, "save_verification_receipt",
+    monkeypatch.setattr(nodes, "_llm_call", _spy_llm)
+    monkeypatch.setattr(provider, "_get_checker", lambda: object())
+    monkeypatch.setattr(nodes, "save_verification_receipt",
                         lambda *a, **k: True)
-    monkeypatch.setattr(ar.get_settings(), "disable_cache_writes", True)
+    monkeypatch.setattr(provider.get_settings(), "disable_cache_writes", True)
 
     state = {
         "original_question": "What was Tesla automotive revenue?",
@@ -187,7 +195,7 @@ def test_guard_fail_closes_on_scale_lie_before_auditor(monkeypatch):
         "tenant_id": "default",
         "usage_in": 0, "usage_out": 0, "usage_total": 0, "llm_calls": 0,
     }
-    upd = asyncio.run(ar.fact_checker_guard(state))
+    upd = asyncio.run(nodes.fact_checker_guard(state))
     assert upd["grounded"] is False
     assert upd["outcome"] == "unverified_system"
     assert upd["scale_issues"], "the scale finding must ride the state"
@@ -205,13 +213,13 @@ def test_guard_certifies_honest_scale(monkeypatch):
         explanation = None
 
     async def _spy_llm(runnable, messages, stage, **kw):
-        return _Audit(), ar.UsageCollector()
+        return _Audit(), provider.UsageCollector()
 
-    monkeypatch.setattr(ar, "_llm_call", _spy_llm)
-    monkeypatch.setattr(ar, "_get_checker", lambda: object())
-    monkeypatch.setattr(ar, "save_verification_receipt",
+    monkeypatch.setattr(nodes, "_llm_call", _spy_llm)
+    monkeypatch.setattr(provider, "_get_checker", lambda: object())
+    monkeypatch.setattr(nodes, "save_verification_receipt",
                         lambda *a, **k: True)
-    monkeypatch.setattr(ar.get_settings(), "disable_cache_writes", True)
+    monkeypatch.setattr(provider.get_settings(), "disable_cache_writes", True)
 
     state = {
         "original_question": "What was Tesla automotive revenue?",
@@ -224,7 +232,7 @@ def test_guard_certifies_honest_scale(monkeypatch):
         "tenant_id": "default",
         "usage_in": 0, "usage_out": 0, "usage_total": 0, "llm_calls": 0,
     }
-    upd = asyncio.run(ar.fact_checker_guard(state))
+    upd = asyncio.run(nodes.fact_checker_guard(state))
     assert upd["grounded"] is True
     assert "scale_issues" not in upd or not upd.get("scale_issues")
 
@@ -284,3 +292,7 @@ def test_free_floating_figure_not_judged():
     assert assert_claim_scales(
         "The company also mentioned a $99 billion figure somewhere [1].",
         ev) == []
+
+
+
+

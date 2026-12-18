@@ -23,6 +23,14 @@ if not (os.getenv("DB_DATABASE_URL") or os.getenv("NEON_DATABASE_URL")
     os.environ["DB_DATABASE_URL"] = "postgresql://unit:unit@localhost:5432/unit"
 
 import pytest  # noqa: E402
+import nodes
+import provider
+import provider
+import nodes
+import provider
+import nodes
+import provider
+import nodes
 
 
 # ============================== pure function ==============================
@@ -89,19 +97,19 @@ def _spy_auditor(monkeypatch):
         class _Audit:
             grounded = True
             explanation = None
-        return _Audit(), ar.UsageCollector()
+        return _Audit(), provider.UsageCollector()
 
-    monkeypatch.setattr(ar, "_llm_call", _spy)
-    monkeypatch.setattr(ar, "_get_checker", lambda: object())
-    monkeypatch.setattr(ar.get_settings(), "disable_cache_writes", True)
-    monkeypatch.setattr(ar, "save_verification_receipt",
+    monkeypatch.setattr(nodes, "_llm_call", _spy)
+    monkeypatch.setattr(provider, "_get_checker", lambda: object())
+    monkeypatch.setattr(provider.get_settings(), "disable_cache_writes", True)
+    monkeypatch.setattr(nodes, "save_verification_receipt",
                         lambda *a, **k: True)
     return calls
 
 
 def test_guard_rejects_bad_citation_without_auditor(_spy_auditor):
     import adaptive_rag as ar
-    upd = _run(ar.fact_checker_guard(_state("Services revenue grew [3].")))
+    upd = _run(nodes.fact_checker_guard(_state("Services revenue grew [3].")))
     assert upd["grounded"] is False
     assert upd["outcome"] == "unverified_system"
     assert _spy_auditor["n"] == 0, "pre-audit must short-circuit BEFORE the auditor"
@@ -109,7 +117,7 @@ def test_guard_rejects_bad_citation_without_auditor(_spy_auditor):
 
 def test_guard_still_audits_clean_draft(_spy_auditor):
     import adaptive_rag as ar
-    upd = _run(ar.fact_checker_guard(_state("Services revenue grew per [1] and [2].")))
+    upd = _run(nodes.fact_checker_guard(_state("Services revenue grew per [1] and [2].")))
     assert upd["grounded"] is True
     assert upd["outcome"] == "vectorstore"
     assert _spy_auditor["n"] == 1, "in-range citations must reach the LLM auditor"
@@ -129,7 +137,7 @@ def test_certified_answer_carries_the_rebuilt_ledger(_spy_auditor):
     draft = ("Apple reported net income of $1.0 million [1] and revenue of "
              "$2.0 million [2].\n\n### Verified Sources Ledger\n\n"
              "1. Apple | Apple_Q4_2023.pdf | Page 1 [1].")
-    upd = _run(ar.fact_checker_guard(_state(draft)))
+    upd = _run(nodes.fact_checker_guard(_state(draft)))
     assert upd["grounded"] is True
     served = upd.get("final_executive_report") or ""
     assert "| Footnote |" in served, (
@@ -149,7 +157,7 @@ def test_breakdown_arithmetic_rejects_a_non_summing_total(_spy_auditor):
     draft = ("Automotive sales of $20,630 million plus automotive regulatory "
              "credits of $433 million comprised the total automotive revenue "
              "of $21,563 million in Q4 2023 [1].")
-    upd = _run(ar.fact_checker_guard(_state(draft)))
+    upd = _run(nodes.fact_checker_guard(_state(draft)))
     assert upd["grounded"] is False
     assert upd["outcome"] == "unverified_system"
     assert upd["breakdown_issues"][0]["gap_pct"] > 2.0
@@ -162,7 +170,11 @@ def test_breakdown_arithmetic_passes_an_honest_sum(_spy_auditor):
     draft = ("Automotive sales of $21,130 million plus automotive regulatory "
              "credits of $433 million comprised the total automotive revenue "
              "of $21,563 million in Q4 2023 [1].")
-    upd = _run(ar.fact_checker_guard(_state(draft)))
+    upd = _run(nodes.fact_checker_guard(_state(draft)))
     assert upd["grounded"] is True
     assert upd["outcome"] == "vectorstore"
     assert _spy_auditor["n"] == 1, "an honest breakdown reaches the auditor"
+
+
+
+

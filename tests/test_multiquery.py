@@ -21,6 +21,14 @@ if not (os.getenv("DB_DATABASE_URL") or os.getenv("NEON_DATABASE_URL")
     os.environ["DB_DATABASE_URL"] = "postgresql://unit:unit@localhost:5432/unit"
 
 import pytest  # noqa: E402
+import nodes
+import provider
+import provider
+import nodes
+import provider
+import nodes
+import provider
+import nodes
 
 
 def _rec(h, page=1, content="x", company="Apple"):
@@ -75,8 +83,8 @@ def test_rrf_fuse_deterministic():
 @pytest.fixture()
 def _patch_env(monkeypatch):
     import adaptive_rag as ar
-    monkeypatch.setattr(ar.get_settings(), "multi_query", 1)
-    monkeypatch.setattr(ar.get_settings(), "multi_query_count", 3)
+    monkeypatch.setattr(provider.get_settings(), "multi_query", 1)
+    monkeypatch.setattr(provider.get_settings(), "multi_query_count", 3)
     return ar
 
 
@@ -89,7 +97,7 @@ def test_multiquery_success_fuses_variants(_patch_env, monkeypatch):
 
     async def _fake_llm(runnable, messages, stage, allow_failover=False):
         captured["prompt"] = messages[0][1]
-        return _Variants(), ar.UsageCollector()
+        return _Variants(), provider.UsageCollector()
 
     searches: list = []
 
@@ -99,11 +107,11 @@ def test_multiquery_success_fuses_variants(_patch_env, monkeypatch):
         # original + 2 variants each return a distinct chunk
         return [_rec(f"chunk-orig")] if n == 1 else [_rec(f"chunk-v{n}")]
 
-    monkeypatch.setattr(ar, "_llm_call", _fake_llm)
-    monkeypatch.setattr(ar, "_get_engine", lambda m: object())
-    monkeypatch.setattr(ar, "_db_call", _fake_db)
+    monkeypatch.setattr(nodes, "_llm_call", _fake_llm)
+    monkeypatch.setattr(provider, "_get_engine", lambda m: object())
+    monkeypatch.setattr(nodes, "_db_call", _fake_db)
 
-    rows = asyncio.run(ar._multi_query_search(
+    rows = asyncio.run(nodes._multi_query_search(
         "How much money did Apple make from services?",
         category=None, company="apple"))
     assert len(searches) == 3, "original + 2 variants must each be searched"
@@ -125,9 +133,9 @@ def test_multiquery_degrades_to_single_on_paraphraser_failure(_patch_env, monkey
         searches.append(args[0])
         return [_rec("single-chunk")]
 
-    monkeypatch.setattr(ar, "_llm_call", _boom)
-    monkeypatch.setattr(ar, "_db_call", _fake_db)
-    rows = asyncio.run(ar._multi_query_search(
+    monkeypatch.setattr(nodes, "_llm_call", _boom)
+    monkeypatch.setattr(nodes, "_db_call", _fake_db)
+    rows = asyncio.run(nodes._multi_query_search(
         "Apple services revenue performance", category=None, company=None))
     assert searches == ["Apple services revenue performance"], \
         "paraphraser failure must fall back to the ORIGINAL query only"
@@ -146,15 +154,15 @@ def test_multiquery_short_query_skips_expansion(_patch_env, monkeypatch):
         calls["search"] += 1
         return [_rec("x")]
 
-    monkeypatch.setattr(ar, "_llm_call", _fake_llm)
-    monkeypatch.setattr(ar, "_db_call", _fake_db)
-    asyncio.run(ar._multi_query_search("tiny q", category=None, company=None))
+    monkeypatch.setattr(nodes, "_llm_call", _fake_llm)
+    monkeypatch.setattr(nodes, "_db_call", _fake_db)
+    asyncio.run(nodes._multi_query_search("tiny q", category=None, company=None))
     assert calls["expand"] == 0 and calls["search"] == 1
 
 
 def test_multiquery_disabled_short_circuits(_patch_env, monkeypatch):
     ar = _patch_env
-    monkeypatch.setattr(ar.get_settings(), "multi_query", 0)
+    monkeypatch.setattr(provider.get_settings(), "multi_query", 0)
     searches: list = []
 
     async def _fake_db(fn, *args, **kwargs):
@@ -164,9 +172,9 @@ def test_multiquery_disabled_short_circuits(_patch_env, monkeypatch):
     async def _no_expand(*a, **k):
         raise AssertionError("expansion must not run when disabled")
 
-    monkeypatch.setattr(ar, "_llm_call", _no_expand)
-    monkeypatch.setattr(ar, "_db_call", _fake_db)
-    asyncio.run(ar._multi_query_search(
+    monkeypatch.setattr(nodes, "_llm_call", _no_expand)
+    monkeypatch.setattr(nodes, "_db_call", _fake_db)
+    asyncio.run(nodes._multi_query_search(
         "A perfectly long enough query about revenue",
         category=None, company=None))
     assert len(searches) == 1
@@ -201,31 +209,31 @@ def test_multi_company_question_fans_out_per_entity(_patch_env, monkeypatch):
     async def _fake_llm(runnable, messages, stage, allow_failover=False):
         # router/expand stages get the Variants schema; extraction gets content
         if stage.startswith("extract"):
-            return _Extraction(), ar.UsageCollector()
-        return _Variants(), ar.UsageCollector()
+            return _Extraction(), provider.UsageCollector()
+        return _Variants(), provider.UsageCollector()
 
     class _BindableEngine:
         def bind(self, **kw):
             return self
 
-    monkeypatch.setattr(ar, "_multi_query_search", _fake_mq)
-    monkeypatch.setattr(ar, "_llm_call", _fake_llm)
-    monkeypatch.setattr(ar, "_get_engine", lambda m: _BindableEngine())
-    monkeypatch.setattr(ar.get_settings(), "multi_query", 0)  # expansion off: isolate fan-out
+    monkeypatch.setattr(nodes, "_multi_query_search", _fake_mq)
+    monkeypatch.setattr(nodes, "_llm_call", _fake_llm)
+    monkeypatch.setattr(provider, "_get_engine", lambda m: _BindableEngine())
+    monkeypatch.setattr(provider.get_settings(), "multi_query", 0)  # expansion off: isolate fan-out
 
     class _PassThroughReranker:
         def rerank(self, req):
             # flashrank-shaped passthrough: keep ALL passages in order
             return [{"id": str(p["id"])} for p in req.passages]
 
-    monkeypatch.setattr(ar, "_get_reranker", lambda: _PassThroughReranker())
+    monkeypatch.setattr(provider, "_get_reranker", lambda: _PassThroughReranker())
 
     async def _fake_db(fn, *args, **kwargs):
         return fn(*args, **kwargs)
 
-    monkeypatch.setattr(ar, "_db_call", _fake_db)
+    monkeypatch.setattr(nodes, "_db_call", _fake_db)
 
-    out = asyncio.run(ar._specialist(
+    out = asyncio.run(nodes._specialist(
         "financial", "Role: analyst.", "financial",
         "compare Apple and Meta revenue",
         "Compare Apple and Meta revenue growth in Q4 2023."))
@@ -256,12 +264,12 @@ def test_single_company_question_unchanged(_patch_env, monkeypatch):
         content = "Services revenue was \$22,314 million."
 
     async def _fake_llm(runnable, messages, stage, allow_failover=False):
-        return _Extraction(), ar.UsageCollector()
+        return _Extraction(), provider.UsageCollector()
 
-    monkeypatch.setattr(ar, "_multi_query_search", _fake_mq)
-    monkeypatch.setattr(ar, "_llm_call", _fake_llm)
-    monkeypatch.setattr(ar, "_get_engine", lambda m: _BindableEngine())
-    out = asyncio.run(ar._specialist(
+    monkeypatch.setattr(nodes, "_multi_query_search", _fake_mq)
+    monkeypatch.setattr(nodes, "_llm_call", _fake_llm)
+    monkeypatch.setattr(provider, "_get_engine", lambda m: _BindableEngine())
+    out = asyncio.run(nodes._specialist(
         "financial", "Role: analyst.", "financial",
         "Apple services revenue",
         "What was Apple services revenue in Q4 2023?"))
@@ -280,7 +288,7 @@ def test_conditional_expansion_skips_paraphraser_on_confident_hit():
     calls = {"llm": 0, "searches": []}
 
     async def _fake_db(fn, *args, **kwargs):
-        if fn is ar.pgvector_hybrid_search:
+        if fn is nodes.pgvector_hybrid_search:
             calls["searches"].append(args[0] if args else kwargs.get("query_text"))
             return [{"id": 1, "content": "row", "vec_similarity": 0.71}]
         raise AssertionError("unexpected db call")
@@ -293,9 +301,9 @@ def test_conditional_expansion_skips_paraphraser_on_confident_hit():
         return _FakeMutation(), None
 
     import unittest.mock as mock
-    with mock.patch.object(ar, "_db_call", _fake_db), \
-         mock.patch.object(ar, "_llm_call", _fake_llm):
-        rows = asyncio.run(ar._multi_query_search(
+    with mock.patch.object(nodes, "_db_call", _fake_db), \
+         mock.patch.object(nodes, "_llm_call", _fake_llm):
+        rows = asyncio.run(nodes._multi_query_search(
             "What was Meta total revenue in Q4 2023?", category=None,
             company="meta"))
     assert calls["llm"] == 0, "confident hit must skip the paraphraser"
@@ -314,7 +322,7 @@ def test_conditional_expansion_fires_on_weak_hit():
     calls = {"llm": 0, "searches": []}
 
     async def _fake_db(fn, *args, **kwargs):
-        if fn is ar.pgvector_hybrid_search:
+        if fn is nodes.pgvector_hybrid_search:
             q = args[0]
             calls["searches"].append(q)
             # ALL queries weak (0.30 < bar) — the direct pass must look
@@ -331,10 +339,10 @@ def test_conditional_expansion_fires_on_weak_hit():
         return _FakeMutation(), None
 
     import unittest.mock as mock
-    with mock.patch.object(ar, "_db_call", _fake_db), \
-         mock.patch.object(ar, "_llm_call", _fake_llm), \
+    with mock.patch.object(nodes, "_db_call", _fake_db), \
+         mock.patch.object(nodes, "_llm_call", _fake_llm), \
          mock.patch.dict("os.environ", {"RAG_EXPANSION_CONFIDENCE": "0.55"}):
-        rows = asyncio.run(ar._multi_query_search(
+        rows = asyncio.run(nodes._multi_query_search(
             "What was Meta total revenue in Q4 2023?", category=None,
             company="meta"))
     assert calls["llm"] == 1, "weak hit must consult the paraphraser"
@@ -349,3 +357,7 @@ def test_quarantine_hint_zero_tokens_in_audit_reject():
     abort tests below."""
     import adaptive_rag as ar
     assert callable(ar.route_after_rewrite)
+
+
+
+

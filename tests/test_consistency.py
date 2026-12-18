@@ -24,6 +24,17 @@ if not (os.getenv("DB_DATABASE_URL") or os.getenv("NEON_DATABASE_URL")
     os.environ["DB_DATABASE_URL"] = "postgresql://unit:unit@localhost:5432/unit"
 
 import pytest  # noqa: E402
+import nodes
+import provider
+import provider
+import nodes
+import state
+import provider
+import nodes
+import state
+import provider
+import nodes
+import state
 
 
 # Real corpus table-chunk shape (Tesla p4, verbatim structure).
@@ -115,16 +126,16 @@ def test_guard_fail_closes_on_direction_lie(monkeypatch):
 
     async def _spy_llm(runnable, messages, stage, **kw):
         auditor_calls["n"] += 1
-        return _Audit(), ar.UsageCollector()
+        return _Audit(), provider.UsageCollector()
 
     async def _no_xbrl(*a, **k):
         return []
 
-    monkeypatch.setattr(ar, "_llm_call", _spy_llm)
-    monkeypatch.setattr(ar, "_get_checker", lambda: object())
-    monkeypatch.setattr(ar, "get_xbrl_facts", _no_xbrl)
-    monkeypatch.setattr(ar, "save_verification_receipt", lambda *a, **k: True)
-    monkeypatch.setattr(ar.get_settings(), "disable_cache_writes", True)
+    monkeypatch.setattr(nodes, "_llm_call", _spy_llm)
+    monkeypatch.setattr(provider, "_get_checker", lambda: object())
+    monkeypatch.setattr(nodes, "get_xbrl_facts", _no_xbrl)
+    monkeypatch.setattr(nodes, "save_verification_receipt", lambda *a, **k: True)
+    monkeypatch.setattr(provider.get_settings(), "disable_cache_writes", True)
 
     state = {
         "original_question": "How did Tesla automotive revenue trend?",
@@ -137,7 +148,7 @@ def test_guard_fail_closes_on_direction_lie(monkeypatch):
         "tenant_id": "default",
         "usage_in": 0, "usage_out": 0, "usage_total": 0, "llm_calls": 0,
     }
-    upd = asyncio.run(ar.fact_checker_guard(state))
+    upd = asyncio.run(nodes.fact_checker_guard(state))
     assert upd["grounded"] is False
     assert upd["outcome"] == "unverified_system"
     assert upd["growth_issues"], "the finding must ride the state"
@@ -219,16 +230,16 @@ def test_guard_fail_closes_on_xbrl_mismatch(monkeypatch):
 
     async def _spy_llm(runnable, messages, stage, **kw):
         auditor_calls["n"] += 1
-        return _Audit(), ar.UsageCollector()
+        return _Audit(), provider.UsageCollector()
 
     async def _facts(*a, **k):
         return [_fact("Apple", "revenue", 89_498_000_000.0)]
 
-    monkeypatch.setattr(ar, "_llm_call", _spy_llm)
-    monkeypatch.setattr(ar, "_get_checker", lambda: object())
-    monkeypatch.setattr(ar, "get_xbrl_facts", _facts)
-    monkeypatch.setattr(ar, "save_verification_receipt", lambda *a, **k: True)
-    monkeypatch.setattr(ar.get_settings(), "disable_cache_writes", True)
+    monkeypatch.setattr(nodes, "_llm_call", _spy_llm)
+    monkeypatch.setattr(provider, "_get_checker", lambda: object())
+    monkeypatch.setattr(nodes, "get_xbrl_facts", _facts)
+    monkeypatch.setattr(nodes, "save_verification_receipt", lambda *a, **k: True)
+    monkeypatch.setattr(provider.get_settings(), "disable_cache_writes", True)
 
     state = {
         "original_question": "What was Apple total revenue?",
@@ -241,7 +252,7 @@ def test_guard_fail_closes_on_xbrl_mismatch(monkeypatch):
         "tenant_id": "default",
         "usage_in": 0, "usage_out": 0, "usage_total": 0, "llm_calls": 0,
     }
-    upd = asyncio.run(ar.fact_checker_guard(state))
+    upd = asyncio.run(nodes.fact_checker_guard(state))
     assert upd["grounded"] is False
     assert upd["outcome"] == "unverified_system"
     assert upd["xbrl_issues"][0]["official"] == 89_498_000_000.0
@@ -255,16 +266,16 @@ def test_guard_certifies_when_xbrl_agrees(monkeypatch):
         grounded = True
 
     async def _spy_llm(runnable, messages, stage, **kw):
-        return _Audit(), ar.UsageCollector()
+        return _Audit(), provider.UsageCollector()
 
     async def _facts(*a, **k):
         return [_fact("Apple", "revenue", 89_498_000_000.0)]
 
-    monkeypatch.setattr(ar, "_llm_call", _spy_llm)
-    monkeypatch.setattr(ar, "_get_checker", lambda: object())
-    monkeypatch.setattr(ar, "get_xbrl_facts", _facts)
-    monkeypatch.setattr(ar, "save_verification_receipt", lambda *a, **k: True)
-    monkeypatch.setattr(ar.get_settings(), "disable_cache_writes", True)
+    monkeypatch.setattr(nodes, "_llm_call", _spy_llm)
+    monkeypatch.setattr(provider, "_get_checker", lambda: object())
+    monkeypatch.setattr(nodes, "get_xbrl_facts", _facts)
+    monkeypatch.setattr(nodes, "save_verification_receipt", lambda *a, **k: True)
+    monkeypatch.setattr(provider.get_settings(), "disable_cache_writes", True)
 
     state = {
         "original_question": "What was Apple total revenue?",
@@ -277,7 +288,7 @@ def test_guard_certifies_when_xbrl_agrees(monkeypatch):
         "tenant_id": "default",
         "usage_in": 0, "usage_out": 0, "usage_total": 0, "llm_calls": 0,
     }
-    upd = asyncio.run(ar.fact_checker_guard(state))
+    upd = asyncio.run(nodes.fact_checker_guard(state))
     assert upd["grounded"] is True
 
 
@@ -365,11 +376,11 @@ def test_premise_node_no_hits_refuses(monkeypatch):
     async def _no_hits(*a, **k):
         return []
 
-    monkeypatch.setattr(ar, "_db_call", _no_hits)
+    monkeypatch.setattr(nodes, "_db_call", _no_hits)
     state = {"original_question": "How much did Apple pay in dividends per share in Q4 2023?",
              "route": "vectorstore", "retry_count": 0, "run_id": "t",
              "tenant_id": "default"}
-    upd = asyncio.run(ar.premise_fast_path(state))
+    upd = asyncio.run(nodes.premise_fast_path(state))
     assert upd.get("_premise_fast_path") is True
     assert upd["outcome"] == "verified_refusal"
     assert "dividends" in upd["final_executive_report"]
@@ -382,11 +393,11 @@ def test_premise_node_hits_continue(monkeypatch):
     async def _hits(*a, **k):
         return [{"company": "Apple", "content": "dividend-like chunk"}]
 
-    monkeypatch.setattr(ar, "_db_call", _hits)
+    monkeypatch.setattr(nodes, "_db_call", _hits)
     state = {"original_question": "What was Apple services revenue in Q4 2023?",
              "route": "vectorstore", "retry_count": 0, "run_id": "t",
              "tenant_id": "default"}
-    upd = asyncio.run(ar.premise_fast_path(state))
+    upd = asyncio.run(nodes.premise_fast_path(state))
     assert upd == {}, "corpus-supported questions must continue to the fleet"
 
 
@@ -398,11 +409,11 @@ def test_premise_node_db_error_continues(monkeypatch):
     async def _boom(*a, **k):
         raise ConnectionError("neon cold start")
 
-    monkeypatch.setattr(ar, "_db_call", _boom)
+    monkeypatch.setattr(nodes, "_db_call", _boom)
     state = {"original_question": "What was Apple services revenue in Q4 2023?",
              "route": "vectorstore", "retry_count": 0, "run_id": "t",
              "tenant_id": "default"}
-    upd = asyncio.run(ar.premise_fast_path(state))
+    upd = asyncio.run(nodes.premise_fast_path(state))
     assert upd == {}, "DB errors fall through to the normal pipeline"
 
 
@@ -628,14 +639,14 @@ def test_audit_autofail_logs_reason(caplog):
     state = {"final_executive_report": "", "documents": [{"x": 1}],
              "degraded_agents": [], "original_question": "q?", "run_id": "t"}
     with caplog.at_level(logging.WARNING, logger="EnterpriseRAG"):
-        upd = asyncio.run(ar.fact_checker_guard(state))
+        upd = asyncio.run(nodes.fact_checker_guard(state))
     assert upd["grounded"] is False
     assert any("synthesis returned an empty draft" in r.message
                for r in caplog.records)
     state2 = {**state, "final_executive_report": "draft text",
               "degraded_agents": ["financial"]}
     with caplog.at_level(logging.WARNING, logger="EnterpriseRAG"):
-        asyncio.run(ar.fact_checker_guard(state2))
+        asyncio.run(nodes.fact_checker_guard(state2))
     assert any("specialists quarantined" in r.message for r in caplog.records)
 
 
@@ -762,7 +773,7 @@ def test_premise_fast_path_company_scoped_probe():
     probes = {}
 
     async def _fake_db(fn, *args, **kwargs):
-        assert fn is ar.pgvector_hybrid_search
+        assert fn is nodes.pgvector_hybrid_search
         probes["company"] = kwargs.get("company_filter")
         return []          # zero hits -> fast-path refusal
         # (Meta dividend chunks exist in the real corpus; the mock makes
@@ -772,8 +783,8 @@ def test_premise_fast_path_company_scoped_probe():
     state = {"original_question":
              "What was Tesla's quarterly dividend payout in Q4 2023?",
              "route": "vectorstore", "run_id": "t", "tenant_id": "default"}
-    with mock.patch.object(ar, "_db_call", _fake_db):
-        upd = asyncio.run(ar.premise_fast_path(state))
+    with mock.patch.object(nodes, "_db_call", _fake_db):
+        upd = asyncio.run(nodes.premise_fast_path(state))
     assert probes["company"] == "tesla", \
         "the probe must be scoped to the question's company"
     assert upd.get("_premise_fast_path") is True
@@ -799,8 +810,8 @@ def test_premise_fast_path_multi_company_ineligible():
     state = {"original_question":
              "Compare Apple and Meta dividend payouts in Q4 2023?",
              "route": "vectorstore", "run_id": "t", "tenant_id": "default"}
-    with mock.patch.object(ar, "_db_call", _fake_db):
-        upd = asyncio.run(ar.premise_fast_path(state))
+    with mock.patch.object(nodes, "_db_call", _fake_db):
+        upd = asyncio.run(nodes.premise_fast_path(state))
     assert upd == {}, "multi-company questions must fall through"
     assert called["n"] == 1, "exactly the corpus-bounds periods fetch"
 
@@ -820,8 +831,8 @@ def test_premise_fast_path_multi_company_future_period_refuses():
     state = {"original_question":
              "Compare Apple and Meta revenue in Q4 2024?",
              "route": "vectorstore", "run_id": "t", "tenant_id": "default"}
-    with mock.patch.object(ar, "_db_call", _fake_db):
-        upd = asyncio.run(ar.premise_fast_path(state))
+    with mock.patch.object(nodes, "_db_call", _fake_db):
+        upd = asyncio.run(nodes.premise_fast_path(state))
     assert upd["outcome"] == "verified_refusal"
     assert "2024" in upd["final_executive_report"]
 
@@ -845,7 +856,7 @@ def test_synthesis_evidence_dedup_stubs_quoted_chunks():
         content = "draft"
 
     async def _fake_llm(*a, **k):
-        return _Resp(), ar.UsageCollector()
+        return _Resp(), provider.UsageCollector()
 
     import unittest.mock as mock
     state = {
@@ -861,10 +872,10 @@ def test_synthesis_evidence_dedup_stubs_quoted_chunks():
 
     async def _spy_llm(runnable, messages, stage, allow_failover=False):
         captured["prompt"] = messages[1][1] if len(messages) > 1 else ""
-        return _Resp(), ar.UsageCollector()
+        return _Resp(), provider.UsageCollector()
 
-    with mock.patch.object(ar, "_llm_call", _spy_llm):
-        asyncio.run(ar.synthesize_csuite_report(state))
+    with mock.patch.object(nodes, "_llm_call", _spy_llm):
+        asyncio.run(nodes.synthesize_csuite_report(state))
     prompt = captured.get("prompt", "")
     assert "QUOTED VERBATIM IN SPECIALIST REPORTS" in prompt, \
         "the quoted chunk must collapse to a stub"
@@ -889,16 +900,20 @@ def test_audit_context_stubs_draft_quoted_chunks():
         explanation = "ok"
 
     async def _fake_llm(*a, **k):
-        return _Audit(), ar.UsageCollector()
+        return _Audit(), provider.UsageCollector()
 
     import unittest.mock as mock
-    with mock.patch.object(ar, "_llm_call", _fake_llm), \
-         mock.patch.object(ar, "save_to_semantic_cache"), \
-         mock.patch.object(ar, "save_verification_receipt"):
+    with mock.patch.object(nodes, "_llm_call", _fake_llm), \
+         mock.patch.object(nodes, "save_to_semantic_cache"), \
+         mock.patch.object(nodes, "save_verification_receipt"):
         state = {"original_question": "q?", "run_id": "t",
                  "tenant_id": "default", "retry_count": 0,
                  "documents": [chunk],
                  "evidence_records": [{"chunk_hash": "h", "content": chunk}],
                  "final_executive_report": draft, "degraded_agents": []}
-        upd = asyncio.run(ar.fact_checker_guard(state))
+        upd = asyncio.run(nodes.fact_checker_guard(state))
     assert upd.get("grounded") is True
+
+
+
+

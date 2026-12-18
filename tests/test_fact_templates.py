@@ -16,6 +16,9 @@ from fact_templates import (DETERMINISTIC_CERTIFICATION,
                             build_path_a_answer, template_prior_year,
                             template_single_metric)
 from fact_shadow import _agreement
+import state
+import state
+import state
 
 # ---------------------------------------------------------------- fixtures
 ROW_APPLE_REV = {
@@ -235,3 +238,6 @@ def test_shadow_ledger_round_trip_live():
             tuple(t) if isinstance(t, list) else t for t in triples]
         cur.execute("DELETE FROM shadow_disagreements WHERE run_id=%s;",
                     ("shadow-int-test",))
+
+
+

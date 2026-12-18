@@ -23,6 +23,8 @@ import asyncio
 import pytest
 
 import adaptive_rag as ar
+import provider
+import nodes
 
 
 def _stub_receipt_saves(monkeypatch) -> None:
@@ -66,7 +68,7 @@ def test_fastpath_covered_question_makes_zero_llm_calls(covered_ready,
         calls["n"] += 1
         raise AssertionError("the FastPath must not invoke the LLM")
 
-    monkeypatch.setattr(ar, "_llm_call", _counting_stub)
+    monkeypatch.setattr(nodes, "_llm_call", _counting_stub)
     state = {"original_question": "What was Apple's revenue in Q4 2023?",
              "run_id": "unit-zerotok-1", "tenant_id": "default"}
     out = asyncio.run(ar.fact_fastpath(state))
@@ -116,13 +118,14 @@ def test_fastpath_expanded_coverage_zero_llm(covered_ready, monkeypatch,
 
     monkeypatch.setattr(ar, "save_verification_receipt", _capturing_receipt)
     monkeypatch.setattr("db.save_verification_receipt", _capturing_receipt)
+    monkeypatch.setattr(nodes, "save_verification_receipt", _capturing_receipt)
     calls = {"n": 0}
 
     async def _counting_stub(*a, **k):
         calls["n"] += 1
         raise AssertionError("the FastPath must not invoke the LLM")
 
-    monkeypatch.setattr(ar, "_llm_call", _counting_stub)
+    monkeypatch.setattr(nodes, "_llm_call", _counting_stub)
     state = {"original_question": question,
              "run_id": "unit-expansion-pin", "tenant_id": "default"}
     out = asyncio.run(ar.fact_fastpath(state))
@@ -154,7 +157,7 @@ def test_fastpath_flag_off_is_dormant(monkeypatch):
         calls["n"] += 1
         return None, None
 
-    monkeypatch.setattr(ar, "_llm_call", _counting_stub)
+    monkeypatch.setattr(nodes, "_llm_call", _counting_stub)
     out = asyncio.run(ar.fact_fastpath({
         "original_question": "What was Apple's revenue in Q4 2023?"}))
     assert out == {}
@@ -177,7 +180,7 @@ def test_fastpath_uncovered_question_demotes_without_llm(covered_ready,
         calls["n"] += 1
         return None, None
 
-    monkeypatch.setattr(ar, "_llm_call", _counting_stub)
+    monkeypatch.setattr(nodes, "_llm_call", _counting_stub)
     state = {"original_question": "What was Apple's headcount in Q4 2023?",
              "run_id": "unit-zerotok-2", "tenant_id": "default"}
     out = asyncio.run(ar.fact_fastpath(state))
@@ -198,20 +201,25 @@ def test_fastpath_serve_records_no_model_usage(covered_ready, monkeypatch):
     async def _refusing_stub(*a, **k):
         raise AssertionError("the FastPath must not invoke the LLM")
 
-    monkeypatch.setattr(ar, "_llm_call", _refusing_stub)
+    monkeypatch.setattr(nodes, "_llm_call", _refusing_stub)
     saved = dict(getattr(ar, "_MODEL_USAGE", {}) or {})
     try:
         if hasattr(ar, "_MODEL_USAGE"):
-            ar._MODEL_USAGE.clear()
+            provider._MODEL_USAGE.clear()
         state = {"original_question":
                  "What was Apple's revenue in Q4 2023?",
                  "run_id": "unit-zerotok-3", "tenant_id": "default"}
         out = asyncio.run(ar.fact_fastpath(state))
         assert out.get("fastpath_served") is True
         if hasattr(ar, "_MODEL_USAGE"):
-            assert not ar._MODEL_USAGE, \
+            assert not provider._MODEL_USAGE, \
                 "the FastPath recorded model usage — a phantom entry"
     finally:
         if hasattr(ar, "_MODEL_USAGE"):
-            ar._MODEL_USAGE.clear()
-            ar._MODEL_USAGE.update(saved)
+            provider._MODEL_USAGE.clear()
+            provider._MODEL_USAGE.update(saved)
+
+
+
+
+

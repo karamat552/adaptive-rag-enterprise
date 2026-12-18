@@ -13,6 +13,14 @@ from types import SimpleNamespace
 import pytest
 
 import adaptive_rag as ar
+import nodes
+import provider
+import provider
+import nodes
+import provider
+import nodes
+import provider
+import nodes
 
 
 async def _fake_ainvoke(messages, config=None):
@@ -26,12 +34,12 @@ def _engine():
 def test_call_budget_fires_at_the_cap(monkeypatch):
     """At the cap, the next call must raise LLMBudgetExceeded (fail-closed),
     not silently proceed into a 49.7-call storm."""
-    ar._MODEL_USAGE.clear()
-    ar._MODEL_USAGE["test/model"] = {"input": 0, "output": 0, "calls": 24}
-    s = ar.get_settings()
+    provider._MODEL_USAGE.clear()
+    provider._MODEL_USAGE["test/model"] = {"input": 0, "output": 0, "calls": 24}
+    s = provider.get_settings()
     monkeypatch.setattr(s, "max_llm_calls_per_run", 24, raising=False)
-    with pytest.raises(ar.LLMBudgetExceeded):
-        asyncio.run(ar._llm_call(_engine(), [("human", "q")], "test",
+    with pytest.raises(provider.LLMBudgetExceeded):
+        asyncio.run(nodes._llm_call(_engine(), [("human", "q")], "test",
                                  allow_failover=False))
 
 
@@ -41,20 +49,20 @@ def test_call_budget_is_its_own_truthful_class():
     cooldown. The reviewer's pushback (2026-10-07) was right — the old
     message injected 'rate limit' to reuse the quota path; that logged a
     lie. The class now passes through every except-path untouched."""
-    exc = ar.LLMBudgetExceeded("per-run LLM call budget exhausted (24 calls)")
+    exc = provider.LLMBudgetExceeded("per-run LLM call budget exhausted (24 calls)")
     assert "rate limit" not in str(exc).lower().replace("call budget", "")
-    assert not ar._is_quota_error(exc),         "a budget trip must not be classified as a provider rate limit"
+    assert not provider._is_quota_error(exc),         "a budget trip must not be classified as a provider rate limit"
 
 
 def test_healthy_run_below_cap_proceeds(monkeypatch):
     """The healthy profile (~10-13 calls) must be unaffected: 3 calls under
     a cap of 24 proceed normally."""
-    ar._MODEL_USAGE.clear()
-    ar._MODEL_USAGE["test/model"] = {"input": 0, "output": 0, "calls": 3}
-    s = ar.get_settings()
+    provider._MODEL_USAGE.clear()
+    provider._MODEL_USAGE["test/model"] = {"input": 0, "output": 0, "calls": 3}
+    s = provider.get_settings()
     monkeypatch.setattr(s, "max_llm_calls_per_run", 24, raising=False)
     result, _collector = asyncio.run(
-        ar._llm_call(_engine(), [("human", "q")], "test", allow_failover=False))
+        nodes._llm_call(_engine(), [("human", "q")], "test", allow_failover=False))
     assert result.content == "ok [1]"
 
 
@@ -63,15 +71,15 @@ def test_peer_rescue_counts_toward_budget(monkeypatch):
     rescues never called _track_model_usage, so the budget counter missed
     every peer call — under the 429 wall the storm was peer-heavy and the
     cap never fired (37 calls > 24). Peer calls must count."""
-    ar._MODEL_USAGE.clear()
-    ar._MODEL_USAGE["primary"] = {"input": 0, "output": 0, "calls": 23}
-    s = ar.get_settings()
+    provider._MODEL_USAGE.clear()
+    provider._MODEL_USAGE["primary"] = {"input": 0, "output": 0, "calls": 23}
+    s = provider.get_settings()
     monkeypatch.setattr(s, "max_llm_calls_per_run", 24, raising=False)
 
     async def _fail_429(messages, config=None):
         raise RuntimeError("429 tokens per day exhausted")
     engine = SimpleNamespace(ainvoke=_fail_429)
-    monkeypatch.setattr(ar, "_exec_peer_fallback",
+    monkeypatch.setattr(nodes, "_exec_peer_fallback",
                         async_peer_stub := (lambda messages, stage, schema=None:
                                             _async_peer()))
     async def _async_peer():
@@ -79,15 +87,15 @@ def test_peer_rescue_counts_toward_budget(monkeypatch):
             SimpleNamespace(input_tokens=0, output_tokens=0, calls=1,
                             totals=lambda: (0, 0, 0, 1))
     # call 1: primary fails 429 -> peer rescue -> the peer call must count
-    result, _ = asyncio.run(ar._llm_call(engine, [("human", "q")], "test",
+    result, _ = asyncio.run(nodes._llm_call(engine, [("human", "q")], "test",
                                          allow_failover=False))
     assert result.content == "peer ok"
-    total = ar._run_llm_calls()
+    total = provider._run_llm_calls()
     assert total >= 24, (f"the peer rescue was not tracked: total calls "
                          f"{total} after a peer rescue at 23")
     # call 2: the budget must now fire (the peer call counted toward it)
-    with pytest.raises(ar.LLMBudgetExceeded):
-        asyncio.run(ar._llm_call(engine, [("human", "q")], "test",
+    with pytest.raises(provider.LLMBudgetExceeded):
+        asyncio.run(nodes._llm_call(engine, [("human", "q")], "test",
                                  allow_failover=False))
 
 
@@ -99,3 +107,7 @@ def test_retry_is_dead_route_to_refusal():
     state = {"grounded": False, "retry_count": 0}
     assert ar.evaluate_retry_thresholds(state) == "refuse", \
         "the retry re-run must be dead: unverified -> refuse, not rewrite"
+
+
+
+

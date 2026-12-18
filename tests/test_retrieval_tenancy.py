@@ -15,6 +15,8 @@ import asyncio
 from types import SimpleNamespace
 
 import adaptive_rag as ar
+import provider
+import nodes
 
 
 def _fake_record(marker="retrieval-tenancy-probe"):
@@ -34,11 +36,11 @@ def test_premise_probe_binds_run_tenant(monkeypatch):
         captured.update(kw)
         return [_fake_record()]
 
-    monkeypatch.setattr(ar, "pgvector_hybrid_search", fake_search)
+    monkeypatch.setattr(nodes, "pgvector_hybrid_search", fake_search)
     state = {"original_question":
              "What was Apple services segment revenue in Q4 2025?",
              "route": "vectorstore", "tenant_id": "tenant-x"}
-    asyncio.run(ar.premise_fast_path(state))
+    asyncio.run(nodes.premise_fast_path(state))
     assert captured.get("tenant_id") == "tenant-x", (
         f"premise probe did not bind the run's tenant; search kwargs: "
         f"{sorted(captured)}")
@@ -54,18 +56,18 @@ def test_specialist_retrieval_binds_run_tenant(monkeypatch):
         captured.append(tenant_id)
         return [_fake_record()]
 
-    monkeypatch.setattr(ar, "_multi_query_search", fake_mq_search)
-    monkeypatch.setattr(ar, "_get_reranker",
+    monkeypatch.setattr(nodes, "_multi_query_search", fake_mq_search)
+    monkeypatch.setattr(provider, "_get_reranker",
                         lambda: SimpleNamespace(
                             rerank=lambda req: []))
-    monkeypatch.setattr(ar, "_get_engine", lambda model: object())
-    monkeypatch.setattr(ar, "_bind_output_cap", lambda engine, cap: engine)
+    monkeypatch.setattr(provider, "_get_engine", lambda model: object())
+    monkeypatch.setattr(provider, "_bind_output_cap", lambda engine, cap: engine)
     async def fake_llm_call(engine, messages, stage, allow_failover=False):
         return SimpleNamespace(content="specialist report [1]"), \
             SimpleNamespace(totals=lambda: (0, 0, 0, 0))
-    monkeypatch.setattr(ar, "_llm_call", fake_llm_call)
+    monkeypatch.setattr(nodes, "_llm_call", fake_llm_call)
 
-    out = asyncio.run(ar._specialist(
+    out = asyncio.run(nodes._specialist(
         "financial", "system prompt", "financial",
         "Apple services segment revenue Q4 2025",
         "What was Apple services segment revenue in Q4 2025?",
@@ -85,19 +87,24 @@ def test_specialist_default_tenant_passthrough_unchanged(monkeypatch):
         captured.append(tenant_id)
         return [_fake_record()]
 
-    monkeypatch.setattr(ar, "_multi_query_search", fake_mq_search)
-    monkeypatch.setattr(ar, "_get_reranker",
+    monkeypatch.setattr(nodes, "_multi_query_search", fake_mq_search)
+    monkeypatch.setattr(provider, "_get_reranker",
                         lambda: SimpleNamespace(rerank=lambda req: []))
-    monkeypatch.setattr(ar, "_get_engine", lambda model: object())
-    monkeypatch.setattr(ar, "_bind_output_cap", lambda engine, cap: engine)
+    monkeypatch.setattr(provider, "_get_engine", lambda model: object())
+    monkeypatch.setattr(provider, "_bind_output_cap", lambda engine, cap: engine)
     async def fake_llm_call(engine, messages, stage, allow_failover=False):
         return SimpleNamespace(content="r [1]"), \
             SimpleNamespace(totals=lambda: (0, 0, 0, 0))
-    monkeypatch.setattr(ar, "_llm_call", fake_llm_call)
+    monkeypatch.setattr(nodes, "_llm_call", fake_llm_call)
 
-    asyncio.run(ar._specialist(
+    asyncio.run(nodes._specialist(
         "financial", "sys", "financial",
         "Apple services revenue Q4 2025",
         "What was Apple services revenue in Q4 2025?", top_k=2))
     assert captured == [None], (
         f"default path changed: {captured}")
+
+
+
+
+
