@@ -25,6 +25,7 @@ from functools import lru_cache
 from typing import Any, Dict, List, Literal, Optional, Tuple, TypedDict
 
 from dotenv import load_dotenv
+from flashrank import Ranker, RerankRequest
 from langchain_core.callbacks import BaseCallbackHandler
 from langchain_google_genai import ChatGoogleGenerativeAI
 from pydantic import BaseModel, Field

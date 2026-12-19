@@ -954,6 +954,10 @@ def _receipt_model_id(state: Dict[str, Any]) -> Optional[str]:
     """The model family that produced this answer (synthesis lane; the
     audit lane is recorded per-claim via B.1.4's verifier field)."""
     try:
+        # LAZY import: provider imports gates (KNOWN_COMPANIES) -- a
+        # module-level import here would be circular; at call time
+        # provider is fully loaded, so the deferred import is safe.
+        from provider import get_stage_model
         return get_stage_model("executive")
     except Exception:
         return None
