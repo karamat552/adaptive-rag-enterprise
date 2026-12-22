@@ -34,6 +34,8 @@ import provider
 import nodes
 import provider
 import nodes
+import provider
+import nodes
 
 
 @pytest.fixture(autouse=True)
@@ -244,7 +246,7 @@ def test_primary_429_fails_over_to_backup(_failover_env):
     _failover_env["engines"]["https://backup-a.test/v1::m1"].behavior = \
         [_Resp("ok")]
     result, collector = asyncio.run(
-        provider._failover_stage_call(primary, [("human", "q")], "route"))
+        nodes._failover_stage_call(primary, [("human", "q")], "route"))
     assert result.content == "ok"
 
 
@@ -259,12 +261,12 @@ def test_backup_429_marks_cooldown_skipped_next(_failover_env):
     _failover_env["engines"]["https://backup-b.test/v1::m2"].behavior = \
         [_Resp("from-b"), _Resp("from-b")]
 
-    r1 = asyncio.run(provider._failover_stage_call(primary, [("h", "q")], "route"))
+    r1 = asyncio.run(nodes._failover_stage_call(primary, [("h", "q")], "route"))
     assert r1[0].content == "from-b"
     assert _failover_env["engines"]["https://backup-a.test/v1::m1"].calls == 1
 
     # Second call: A is cooling down -> must go STRAIGHT to B, no A attempt.
-    r2 = asyncio.run(provider._failover_stage_call(primary, [("h", "q")], "route"))
+    r2 = asyncio.run(nodes._failover_stage_call(primary, [("h", "q")], "route"))
     assert r2[0].content == "from-b"
     assert _failover_env["engines"]["https://backup-a.test/v1::m1"].calls == 1, \
         "cooldown must prevent re-attempting backup A"
@@ -274,7 +276,7 @@ def test_non_quota_error_never_fails_over(_failover_env):
     import adaptive_rag as ar
     primary = _FakeEngine(behavior=[Exception("ReadTimeout: timed out")])
     with pytest.raises(Exception, match="timed out"):
-        asyncio.run(provider._failover_stage_call(primary, [("h", "q")], "route"))
+        asyncio.run(nodes._failover_stage_call(primary, [("h", "q")], "route"))
     invoked = {eid: e.calls for eid, e in _failover_env["engines"].items()}
     assert all(c == 0 for c in invoked.values()), \
         f"timeout must not invoke any backup: {invoked}"
@@ -288,7 +290,7 @@ def test_all_endpoints_walled_raises(_failover_env):
     _failover_env["engines"]["https://backup-b.test/v1::m2"].behavior = \
         [Exception("429")]
     with pytest.raises(RuntimeError, match="all endpoints exhausted"):
-        asyncio.run(provider._failover_stage_call(primary, [("h", "q")], "route"))
+        asyncio.run(nodes._failover_stage_call(primary, [("h", "q")], "route"))
 
 
 # ============================== THE SAFETY INVARIANT ======================
@@ -344,8 +346,8 @@ def test_primary_cooldown_skips_doomed_attempt(_failover_env):
             raise Exception("429 rate limit exceeded")
 
     primary = _CountingPrimary()
-    r1 = asyncio.run(provider._failover_stage_call(primary, [("h", "q")], "route"))
-    r2 = asyncio.run(provider._failover_stage_call(primary, [("h", "q")], "route"))
+    r1 = asyncio.run(nodes._failover_stage_call(primary, [("h", "q")], "route"))
+    r2 = asyncio.run(nodes._failover_stage_call(primary, [("h", "q")], "route"))
     assert r1[0].content == "ok" and r2[0].content == "ok"
     assert primary.calls == 1, "second call must skip the cooling primary"
 
@@ -416,7 +418,7 @@ def test_real_timeout_arms_cooldown_and_fails_over(_failover_env):
     _failover_env["engines"]["https://backup-a.test/v1::m1"].behavior = \
         [_Resp("rescued")]
     result, _ = asyncio.run(
-        provider._failover_stage_call(primary, [("human", "q")], "route"))
+        nodes._failover_stage_call(primary, [("human", "q")], "route"))
     assert result.content == "rescued"
     # Cooldown must be armed for the PRIMARY (sibling calls skip straight
     # to backups while the window lasts).
@@ -596,7 +598,7 @@ def test_repairing_structured_passes_native(monkeypatch):
             assert include_raw is True
             return _Bound()
 
-    wrapped = provider._repairing_structured(_Engine(), provider.RouteDecision)
+    wrapped = nodes._repairing_structured(_Engine(), provider.RouteDecision)
     r = asyncio.run(wrapped.ainvoke([("human", "q")]))
     assert r.destination == "vectorstore"
     assert wrapped.invoke([("human", "q")]).destination == "vectorstore"
@@ -644,7 +646,7 @@ This question is about Tesla
             calls["plain"] += 1
             return _Plain()
 
-    wrapped = provider._repairing_structured(_Engine(), provider.RouteDecision)
+    wrapped = nodes._repairing_structured(_Engine(), provider.RouteDecision)
     r = asyncio.run(wrapped.ainvoke([("human", "q")]))
     assert r.destination == "vectorstore", "dict-path repair"
     r2 = wrapped.invoke([("human", "q")])
@@ -681,7 +683,7 @@ def test_repairing_structured_reraises_when_unrepairable(monkeypatch):
         def invoke(self, messages, config=None, **kw):
             return _Raw()
 
-    wrapped = provider._repairing_structured(_Engine(), provider.RouteDecision)
+    wrapped = nodes._repairing_structured(_Engine(), provider.RouteDecision)
     with pytest.raises(ValueError):
         asyncio.run(wrapped.ainvoke([("human", "q")]))
     with pytest.raises(ValueError):
@@ -707,7 +709,7 @@ def test_bind_output_cap_headroom_floor():
             bound.update(kw)
             return self
 
-    provider._bind_output_cap(_Engine(), 1800)
+    nodes._bind_output_cap(_Engine(), 1800)
     assert bound["max_tokens"] == 6000, \
         "lane headroom must floor the stage cap"
 
@@ -719,7 +721,7 @@ def test_bind_output_cap_headroom_floor():
             return self
 
     with mock.patch.dict("os.environ", {"RAG_REASONING_HEADROOM": "5000"}):
-        provider._bind_output_cap(_PlainEngine(), 1800)
+        nodes._bind_output_cap(_PlainEngine(), 1800)
     assert bound["max_tokens"] == 5000, \
         "reasoning-primary headroom must floor the stage cap"
 
@@ -727,7 +729,7 @@ def test_bind_output_cap_headroom_floor():
     with mock.patch.dict("os.environ", {}, clear=False):
         import os
         os.environ.pop("RAG_REASONING_HEADROOM", None)
-        provider._bind_output_cap(_PlainEngine(), 1800)
+        nodes._bind_output_cap(_PlainEngine(), 1800)
     assert bound["max_tokens"] == 1800, \
         "no headroom declared -> exact stage cap, unchanged behavior"
 
@@ -1072,7 +1074,7 @@ def test_structured_wrapper_carries_schema_for_failover():
         def with_structured_output(self, schema, include_raw=False):
             return _FakeBound()
 
-    wrapper = provider._repairing_structured(_FakeEngine(), provider.RouteDecision)
+    wrapper = nodes._repairing_structured(_FakeEngine(), provider.RouteDecision)
     assert getattr(wrapper, "_rag_schema", None) is provider.RouteDecision, \
         "the failover runner discovers the schema via _rag_schema"
 
@@ -1101,10 +1103,11 @@ def test_backup_engine_rebound_to_primary_schema():
     import adaptive_rag as ar
 
     assert isinstance(provider._structured_backup_cache, dict)
-    src = inspect.getsource(provider._failover_stage_call)
+    src = inspect.getsource(nodes._failover_stage_call)
     assert "_rag_schema" in src and "_structured_backup_cache" in src, \
         "the failover backup loop must re-bind raw backups to the " \
         "primary's schema (_rag_schema) via the structured cache"
+
 
 
 

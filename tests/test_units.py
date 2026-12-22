@@ -35,6 +35,8 @@ import provider
 import nodes
 import provider
 import nodes
+import provider
+import nodes
 
 
 # Real corpus table-chunk shape (Tesla_Q4_2023.pdf p4, verbatim structure).
@@ -292,6 +294,7 @@ def test_free_floating_figure_not_judged():
     assert assert_claim_scales(
         "The company also mentioned a $99 billion figure somewhere [1].",
         ev) == []
+
 
 
 

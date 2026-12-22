@@ -26,6 +26,7 @@ import gates
 import gates
 import gates
 import gates
+import gates
 
 # Same dummy-guard pattern as tests/test_guard_preaudit.py (bare CI).
 if not (os.getenv("DB_DATABASE_URL") or os.getenv("NEON_DATABASE_URL")
@@ -156,6 +157,7 @@ def test_ascii_citation_brackets_are_honoured():
     fixed = rebuild_verified_ledger("Revenue grew [3] and [7].", _records(8))
 
     assert ledger_fidelity_gap(fixed) is None
+
 
 
 

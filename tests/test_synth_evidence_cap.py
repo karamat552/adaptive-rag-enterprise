@@ -24,6 +24,8 @@ import provider
 import nodes
 import provider
 import nodes
+import provider
+import nodes
 
 
 def _state(n_docs: int) -> dict:
@@ -130,6 +132,7 @@ def test_cap_pairs_documents_and_evidence(monkeypatch):
     for absent in ("chunk 3:", "chunk 4:", "chunk 9:"):
         assert absent not in evidence_section, \
             f"{absent} leaked past the cap"
+
 
 
 

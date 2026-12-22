@@ -17,6 +17,7 @@ from types import SimpleNamespace
 import adaptive_rag as ar
 import provider
 import nodes
+import nodes
 
 
 def _fake_record(marker="retrieval-tenancy-probe"):
@@ -103,6 +104,7 @@ def test_specialist_default_tenant_passthrough_unchanged(monkeypatch):
         "What was Apple services revenue in Q4 2025?", top_k=2))
     assert captured == [None], (
         f"default path changed: {captured}")
+
 
 
 

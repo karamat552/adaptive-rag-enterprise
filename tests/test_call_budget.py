@@ -21,6 +21,8 @@ import provider
 import nodes
 import provider
 import nodes
+import provider
+import nodes
 
 
 async def _fake_ainvoke(messages, config=None):
@@ -51,7 +53,7 @@ def test_call_budget_is_its_own_truthful_class():
     lie. The class now passes through every except-path untouched."""
     exc = provider.LLMBudgetExceeded("per-run LLM call budget exhausted (24 calls)")
     assert "rate limit" not in str(exc).lower().replace("call budget", "")
-    assert not provider._is_quota_error(exc),         "a budget trip must not be classified as a provider rate limit"
+    assert not nodes._is_quota_error(exc),         "a budget trip must not be classified as a provider rate limit"
 
 
 def test_healthy_run_below_cap_proceeds(monkeypatch):
@@ -90,7 +92,7 @@ def test_peer_rescue_counts_toward_budget(monkeypatch):
     result, _ = asyncio.run(nodes._llm_call(engine, [("human", "q")], "test",
                                          allow_failover=False))
     assert result.content == "peer ok"
-    total = provider._run_llm_calls()
+    total = nodes._run_llm_calls()
     assert total >= 24, (f"the peer rescue was not tracked: total calls "
                          f"{total} after a peer rescue at 23")
     # call 2: the budget must now fire (the peer call counted toward it)
@@ -107,6 +109,7 @@ def test_retry_is_dead_route_to_refusal():
     state = {"grounded": False, "retry_count": 0}
     assert ar.evaluate_retry_thresholds(state) == "refuse", \
         "the retry re-run must be dead: unverified -> refuse, not rewrite"
+
 
 
 

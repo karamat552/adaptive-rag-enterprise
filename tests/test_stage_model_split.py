@@ -22,6 +22,8 @@ import provider
 import provider
 import provider
 import provider
+import provider
+import nodes
 
 
 class _FakeChat:
@@ -126,7 +128,7 @@ def test_checker_builds_with_the_audit_model(monkeypatch):
                         lambda engine, schema: ("checker", engine))
     provider._S = _fresh_settings(audit_model="test-audit-model",
                             executive_model="test-exec-model")
-    provider._get_checker()
+    nodes._get_checker()
     assert captured["model"] == "test-audit-model"
 
 
@@ -134,7 +136,7 @@ def test_checker_source_resolves_audit_stage():
     """Source inspection (the lineage-sig test convention): the audit getter
     must reference the audit stage — a silent revert to 'executive' fails
     this pin."""
-    src = inspect.getsource(provider._get_checker)
+    src = inspect.getsource(nodes._get_checker)
     assert 'get_stage_model("audit")' in src
 
 
@@ -186,6 +188,7 @@ def test_health_reports_audit_model_and_pin_state():
     h = ar.get_health()
     assert h["models"]["audit"] == "test-audit-model"
     assert h["failover"]["executive_pinned"] is False
+
 
 
 

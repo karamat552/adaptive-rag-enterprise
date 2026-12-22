@@ -10,6 +10,8 @@ from pathlib import Path
 
 
 def _ensure_db_url_for_unit_tests() -> None:
+
+
     """Unit tests construct Settings, which requires a database_url to exist.
 
     PRECEDENCE GOTCHA (the bug this replaces): an environment variable BEATS the
@@ -29,13 +31,10 @@ def _ensure_db_url_for_unit_tests() -> None:
 
 
 _ensure_db_url_for_unit_tests()
+import db  # noqa: E402
 
 import pytest  # noqa: E402
 import provider
-import provider
-import provider
-import provider
-
 integration = pytest.mark.integration
 
 
@@ -223,14 +222,12 @@ def test_verify_named_statuses_on_epoch_collision():
 def test_pool_bounded_wait_absorbs_burst(monkeypatch):
     """Concurrency-audit finding (2026-09-10): psycopg2's ThreadedConnection
     pool RAISES PoolError instantly on exhaustion (never blocks — verified
-    from psycopg2's own _getconn source). At worst-burst, 8 admitted runs x
     3 parallel specialist searches = 24 concurrent _db_calls against
     pool_max=15: without a wait, ~9 calls fail loudly mid-run. The checkout
     now waits up to DB_POOL_WAIT_S (poll 0.2s) before raising — the burst
     drains through the pool as connections are released (~ms per checkout),
     and only a genuinely saturated pool still fails, loudly."""
     import time as _time
-    import db
     from psycopg2 import pool as _pgpool
 
     state = {"free": 0, "checked_out": 0}   # exhausted at entry — the burst state
@@ -341,7 +338,8 @@ def test_embedding_geometry_supports_near_exact_replay():
     replay contract has silently broken: fix the threshold BEFORE a live
     query replays a Services-only brief for a Products-vs-Services ask."""
     import numpy as np
-    from db import embed_query, get_settings
+    from db import embed_query
+    from provider import get_settings
 
     cfg = get_settings()
     threshold = cfg.cache_similarity          # 0.985
@@ -427,7 +425,6 @@ def _mk_conn():
 def test_health_check_degraded_when_runtime_identity_breaks(monkeypatch):
     """Admin view fine + runtime probe failing => status 'degraded' with the
     runtime error surfaced -- never a green light over a broken serving path."""
-    import db
 
     monkeypatch.setattr(db, "admin_connection", lambda *a, **k: _mk_conn())
 
@@ -444,7 +441,6 @@ def test_health_check_degraded_when_runtime_identity_breaks(monkeypatch):
 def test_health_check_unhealthy_when_admin_view_fails(monkeypatch):
     """Even the corpus view failing => 'unhealthy', and the function NEVER
     raises (a health endpoint that 500s is worse than a frown)."""
-    import db
 
     def _boom(*a, **k):
         raise RuntimeError("connect timeout")
@@ -458,7 +454,6 @@ def test_health_check_unhealthy_when_admin_view_fails(monkeypatch):
 
 def test_health_check_healthy_requires_both_identities(monkeypatch):
     """Both probes ok => healthy, with the runtime stamp present."""
-    import db
 
     monkeypatch.setattr(db, "admin_connection", lambda *a, **k: _mk_conn())
     monkeypatch.setattr(db, "get_db_connection",
@@ -466,6 +461,8 @@ def test_health_check_healthy_requires_both_identities(monkeypatch):
     out = db.health_check()
     assert out["status"] == "healthy"
     assert out["runtime_identity"] == "ok"
+
+
 
 
 

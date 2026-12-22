@@ -25,6 +25,7 @@ import pytest
 import adaptive_rag as ar
 import provider
 import nodes
+import provider
 
 
 def _stub_receipt_saves(monkeypatch) -> None:
@@ -218,6 +219,7 @@ def test_fastpath_serve_records_no_model_usage(covered_ready, monkeypatch):
         if hasattr(ar, "_MODEL_USAGE"):
             provider._MODEL_USAGE.clear()
             provider._MODEL_USAGE.update(saved)
+
 
 
 
