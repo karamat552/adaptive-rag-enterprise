@@ -20,3 +20,11 @@ PYSEC-2026-4403  # reason: hash-collision key confusion in orjson.loads -- no fi
 PYSEC-2026-4404  # reason: orjson.dumps heap overflow on list/tuple strings -- no fixed release (3.13.0 newest, affected); transitive-only, no attacker-controlled dump input
 PYSEC-2026-4405  # reason: use-after-free on released memoryview in orjson.loads -- no fixed release (3.13.0 newest, affected); transitive-only
 PYSEC-2026-4406  # reason: nested-array buffer corruption, affects 3.10.6-3.13.0 -- no fixed release; transitive-only
+# --- 2026-12-19: pillow advisory -- NO fixed release ----------------------
+# pillow 13.0.0 is the NEWEST release and is affected by CVE-2026-137940;
+# no fixed version exists upstream. pillow is TRANSITIVE here (fastembed,
+# reportlab, streamlit) -- the pipeline processes SEC filing PDFs via
+# PyMuPDF text extraction and never decodes untrusted images, so the
+# vulnerable code paths are not reachable from pipeline input. Watch item:
+# bump pillow + remove this entry when the fix release lands.
+CVE-2026-137940  # reason: pillow 13.0.0 newest, no fix upstream; transitive (fastembed/reportlab/streamlit); no untrusted-image decoding in the pipeline
