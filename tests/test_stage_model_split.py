@@ -19,10 +19,6 @@ import pytest
 
 import adaptive_rag as ar
 import provider
-import provider
-import provider
-import provider
-import provider
 import nodes
 
 

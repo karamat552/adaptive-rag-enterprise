@@ -23,14 +23,6 @@ if not (os.getenv("DB_DATABASE_URL") or os.getenv("NEON_DATABASE_URL")
 import pytest  # noqa: E402
 import nodes
 import provider
-import provider
-import nodes
-import provider
-import nodes
-import provider
-import nodes
-import provider
-import nodes
 
 
 def _rec(h, page=1, content="x", company="Apple"):
@@ -110,7 +102,7 @@ def test_multiquery_success_fuses_variants(_patch_env, monkeypatch):
         return [_rec(f"chunk-orig")] if n == 1 else [_rec(f"chunk-v{n}")]
 
     monkeypatch.setattr(nodes, "_llm_call", _fake_llm)
-    monkeypatch.setattr(provider, "_get_engine", lambda m: object())
+    monkeypatch.setattr(nodes, "_get_engine", lambda m: object())
     monkeypatch.setattr(nodes, "_db_call", _fake_db)
 
     rows = asyncio.run(nodes._multi_query_search(
@@ -220,7 +212,7 @@ def test_multi_company_question_fans_out_per_entity(_patch_env, monkeypatch):
 
     monkeypatch.setattr(nodes, "_multi_query_search", _fake_mq)
     monkeypatch.setattr(nodes, "_llm_call", _fake_llm)
-    monkeypatch.setattr(provider, "_get_engine", lambda m: _BindableEngine())
+    monkeypatch.setattr(nodes, "_get_engine", lambda m: _BindableEngine())
     monkeypatch.setattr(nodes.get_settings(), "multi_query", 0)  # expansion off: isolate fan-out
 
     class _PassThroughReranker:
@@ -228,7 +220,7 @@ def test_multi_company_question_fans_out_per_entity(_patch_env, monkeypatch):
             # flashrank-shaped passthrough: keep ALL passages in order
             return [{"id": str(p["id"])} for p in req.passages]
 
-    monkeypatch.setattr(provider, "_get_reranker", lambda: _PassThroughReranker())
+    monkeypatch.setattr(nodes, "_get_reranker", lambda: _PassThroughReranker())
 
     async def _fake_db(fn, *args, **kwargs):
         return fn(*args, **kwargs)
@@ -263,14 +255,14 @@ def test_single_company_question_unchanged(_patch_env, monkeypatch):
             return self
 
     class _Extraction:
-        content = "Services revenue was \$22,314 million."
+        content = "Services revenue was $22,314 million."
 
     async def _fake_llm(runnable, messages, stage, allow_failover=False):
         return _Extraction(), provider.UsageCollector()
 
     monkeypatch.setattr(nodes, "_multi_query_search", _fake_mq)
     monkeypatch.setattr(nodes, "_llm_call", _fake_llm)
-    monkeypatch.setattr(provider, "_get_engine", lambda m: _BindableEngine())
+    monkeypatch.setattr(nodes, "_get_engine", lambda m: _BindableEngine())
     out = asyncio.run(nodes._specialist(
         "financial", "Role: analyst.", "financial",
         "Apple services revenue",

@@ -33,14 +33,6 @@ import pytest  # noqa: E402
 import adaptive_rag as ar  # noqa: E402
 import nodes
 import provider
-import provider
-import nodes
-import provider
-import nodes
-import provider
-import nodes
-import provider
-import nodes
 
 
 class _Dead:

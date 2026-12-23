@@ -15,14 +15,6 @@ import pytest
 import adaptive_rag as ar
 import nodes
 import provider
-import provider
-import nodes
-import provider
-import nodes
-import provider
-import nodes
-import provider
-import nodes
 
 
 async def _fake_ainvoke(messages, config=None):

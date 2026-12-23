@@ -29,14 +29,6 @@ if not (os.getenv("DB_DATABASE_URL") or os.getenv("NEON_DATABASE_URL")
 import pytest  # noqa: E402
 import nodes
 import provider
-import provider
-import nodes
-import provider
-import nodes
-import provider
-import nodes
-import provider
-import nodes
 
 
 # Real corpus table-chunk shape (Tesla_Q4_2023.pdf p4, verbatim structure).
@@ -181,7 +173,7 @@ def test_guard_fail_closes_on_scale_lie_before_auditor(monkeypatch):
         return _Audit(), provider.UsageCollector()
 
     monkeypatch.setattr(nodes, "_llm_call", _spy_llm)
-    monkeypatch.setattr(provider, "_get_checker", lambda: object())
+    monkeypatch.setattr(nodes, "_get_checker", lambda: object())
     monkeypatch.setattr(nodes, "save_verification_receipt",
                         lambda *a, **k: True)
     monkeypatch.setattr(nodes.get_settings(), "disable_cache_writes", True)
@@ -218,7 +210,7 @@ def test_guard_certifies_honest_scale(monkeypatch):
         return _Audit(), provider.UsageCollector()
 
     monkeypatch.setattr(nodes, "_llm_call", _spy_llm)
-    monkeypatch.setattr(provider, "_get_checker", lambda: object())
+    monkeypatch.setattr(nodes, "_get_checker", lambda: object())
     monkeypatch.setattr(nodes, "save_verification_receipt",
                         lambda *a, **k: True)
     monkeypatch.setattr(nodes.get_settings(), "disable_cache_writes", True)

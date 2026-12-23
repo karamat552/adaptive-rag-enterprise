@@ -81,7 +81,7 @@ def _run_synth(monkeypatch, settings, n_docs, captured):
         def bind(self, **kw):
             return self
 
-    monkeypatch.setattr(provider, "_get_engine", lambda m: _FakeEngine())
+    monkeypatch.setattr(nodes, "_get_engine", lambda m: _FakeEngine())
 
     saved_settings = provider._S
     provider._S = settings

@@ -17,7 +17,6 @@ from types import SimpleNamespace
 import adaptive_rag as ar
 import provider
 import nodes
-import nodes
 
 
 def _fake_record(marker="retrieval-tenancy-probe"):
@@ -58,11 +57,11 @@ def test_specialist_retrieval_binds_run_tenant(monkeypatch):
         return [_fake_record()]
 
     monkeypatch.setattr(nodes, "_multi_query_search", fake_mq_search)
-    monkeypatch.setattr(provider, "_get_reranker",
+    monkeypatch.setattr(nodes, "_get_reranker",
                         lambda: SimpleNamespace(
                             rerank=lambda req: []))
-    monkeypatch.setattr(provider, "_get_engine", lambda model: object())
-    monkeypatch.setattr(provider, "_bind_output_cap", lambda engine, cap: engine)
+    monkeypatch.setattr(nodes, "_get_engine", lambda model: object())
+    monkeypatch.setattr(nodes, "_bind_output_cap", lambda engine, cap: engine)
     async def fake_llm_call(engine, messages, stage, allow_failover=False):
         return SimpleNamespace(content="specialist report [1]"), \
             SimpleNamespace(totals=lambda: (0, 0, 0, 0))
@@ -89,10 +88,10 @@ def test_specialist_default_tenant_passthrough_unchanged(monkeypatch):
         return [_fake_record()]
 
     monkeypatch.setattr(nodes, "_multi_query_search", fake_mq_search)
-    monkeypatch.setattr(provider, "_get_reranker",
+    monkeypatch.setattr(nodes, "_get_reranker",
                         lambda: SimpleNamespace(rerank=lambda req: []))
-    monkeypatch.setattr(provider, "_get_engine", lambda model: object())
-    monkeypatch.setattr(provider, "_bind_output_cap", lambda engine, cap: engine)
+    monkeypatch.setattr(nodes, "_get_engine", lambda model: object())
+    monkeypatch.setattr(nodes, "_bind_output_cap", lambda engine, cap: engine)
     async def fake_llm_call(engine, messages, stage, allow_failover=False):
         return SimpleNamespace(content="r [1]"), \
             SimpleNamespace(totals=lambda: (0, 0, 0, 0))

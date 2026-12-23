@@ -302,7 +302,7 @@ def test_guard_saves_receipt_on_certified(monkeypatch):
         return fn(*args, **kwargs)
 
     monkeypatch.setattr(nodes, "_llm_call", _spy_llm)
-    monkeypatch.setattr(provider, "_get_checker", lambda: object())
+    monkeypatch.setattr(nodes, "_get_checker", lambda: object())
     monkeypatch.setattr(nodes, "_db_call", _spy_db)
     monkeypatch.setattr(nodes, "save_verification_receipt", _spy_save)
     monkeypatch.setattr(nodes.get_settings(), "disable_cache_writes", True)
@@ -387,7 +387,7 @@ def test_guard_rejects_leaked_draft_pre_audit(monkeypatch):
         return _Audit(), provider.UsageCollector()
 
     monkeypatch.setattr(nodes, "_llm_call", _spy)
-    monkeypatch.setattr(provider, "_get_checker", lambda: object())
+    monkeypatch.setattr(nodes, "_get_checker", lambda: object())
     monkeypatch.setattr(nodes, "save_verification_receipt", lambda *a, **k: True)
     monkeypatch.setattr(nodes.get_settings(), "disable_cache_writes", True)
     import asyncio
