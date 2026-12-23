@@ -305,7 +305,7 @@ def test_guard_saves_receipt_on_certified(monkeypatch):
     monkeypatch.setattr(provider, "_get_checker", lambda: object())
     monkeypatch.setattr(nodes, "_db_call", _spy_db)
     monkeypatch.setattr(nodes, "save_verification_receipt", _spy_save)
-    monkeypatch.setattr(provider.get_settings(), "disable_cache_writes", True)
+    monkeypatch.setattr(nodes.get_settings(), "disable_cache_writes", True)
 
     state = {
         "original_question": "What was Apple services revenue?",
@@ -389,7 +389,7 @@ def test_guard_rejects_leaked_draft_pre_audit(monkeypatch):
     monkeypatch.setattr(nodes, "_llm_call", _spy)
     monkeypatch.setattr(provider, "_get_checker", lambda: object())
     monkeypatch.setattr(nodes, "save_verification_receipt", lambda *a, **k: True)
-    monkeypatch.setattr(provider.get_settings(), "disable_cache_writes", True)
+    monkeypatch.setattr(nodes.get_settings(), "disable_cache_writes", True)
     import asyncio
     state = {
         "original_question": "EPS?", "search_query": "eps",

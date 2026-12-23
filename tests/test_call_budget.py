@@ -38,7 +38,7 @@ def test_call_budget_fires_at_the_cap(monkeypatch):
     not silently proceed into a 49.7-call storm."""
     provider._MODEL_USAGE.clear()
     provider._MODEL_USAGE["test/model"] = {"input": 0, "output": 0, "calls": 24}
-    s = provider.get_settings()
+    s = nodes.get_settings()
     monkeypatch.setattr(s, "max_llm_calls_per_run", 24, raising=False)
     with pytest.raises(provider.LLMBudgetExceeded):
         asyncio.run(nodes._llm_call(_engine(), [("human", "q")], "test",
@@ -61,7 +61,7 @@ def test_healthy_run_below_cap_proceeds(monkeypatch):
     a cap of 24 proceed normally."""
     provider._MODEL_USAGE.clear()
     provider._MODEL_USAGE["test/model"] = {"input": 0, "output": 0, "calls": 3}
-    s = provider.get_settings()
+    s = nodes.get_settings()
     monkeypatch.setattr(s, "max_llm_calls_per_run", 24, raising=False)
     result, _collector = asyncio.run(
         nodes._llm_call(_engine(), [("human", "q")], "test", allow_failover=False))
@@ -75,7 +75,7 @@ def test_peer_rescue_counts_toward_budget(monkeypatch):
     cap never fired (37 calls > 24). Peer calls must count."""
     provider._MODEL_USAGE.clear()
     provider._MODEL_USAGE["primary"] = {"input": 0, "output": 0, "calls": 23}
-    s = provider.get_settings()
+    s = nodes.get_settings()
     monkeypatch.setattr(s, "max_llm_calls_per_run", 24, raising=False)
 
     async def _fail_429(messages, config=None):

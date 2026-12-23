@@ -184,7 +184,7 @@ def test_guard_fail_closes_on_scale_lie_before_auditor(monkeypatch):
     monkeypatch.setattr(provider, "_get_checker", lambda: object())
     monkeypatch.setattr(nodes, "save_verification_receipt",
                         lambda *a, **k: True)
-    monkeypatch.setattr(provider.get_settings(), "disable_cache_writes", True)
+    monkeypatch.setattr(nodes.get_settings(), "disable_cache_writes", True)
 
     state = {
         "original_question": "What was Tesla automotive revenue?",
@@ -221,7 +221,7 @@ def test_guard_certifies_honest_scale(monkeypatch):
     monkeypatch.setattr(provider, "_get_checker", lambda: object())
     monkeypatch.setattr(nodes, "save_verification_receipt",
                         lambda *a, **k: True)
-    monkeypatch.setattr(provider.get_settings(), "disable_cache_writes", True)
+    monkeypatch.setattr(nodes.get_settings(), "disable_cache_writes", True)
 
     state = {
         "original_question": "What was Tesla automotive revenue?",

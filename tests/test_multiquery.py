@@ -85,8 +85,8 @@ def test_rrf_fuse_deterministic():
 @pytest.fixture()
 def _patch_env(monkeypatch):
     import adaptive_rag as ar
-    monkeypatch.setattr(provider.get_settings(), "multi_query", 1)
-    monkeypatch.setattr(provider.get_settings(), "multi_query_count", 3)
+    monkeypatch.setattr(nodes.get_settings(), "multi_query", 1)
+    monkeypatch.setattr(nodes.get_settings(), "multi_query_count", 3)
     return ar
 
 
@@ -164,7 +164,7 @@ def test_multiquery_short_query_skips_expansion(_patch_env, monkeypatch):
 
 def test_multiquery_disabled_short_circuits(_patch_env, monkeypatch):
     ar = _patch_env
-    monkeypatch.setattr(provider.get_settings(), "multi_query", 0)
+    monkeypatch.setattr(nodes.get_settings(), "multi_query", 0)
     searches: list = []
 
     async def _fake_db(fn, *args, **kwargs):
@@ -221,7 +221,7 @@ def test_multi_company_question_fans_out_per_entity(_patch_env, monkeypatch):
     monkeypatch.setattr(nodes, "_multi_query_search", _fake_mq)
     monkeypatch.setattr(nodes, "_llm_call", _fake_llm)
     monkeypatch.setattr(provider, "_get_engine", lambda m: _BindableEngine())
-    monkeypatch.setattr(provider.get_settings(), "multi_query", 0)  # expansion off: isolate fan-out
+    monkeypatch.setattr(nodes.get_settings(), "multi_query", 0)  # expansion off: isolate fan-out
 
     class _PassThroughReranker:
         def rerank(self, req):

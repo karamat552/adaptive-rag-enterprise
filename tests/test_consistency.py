@@ -135,10 +135,10 @@ def test_guard_fail_closes_on_direction_lie(monkeypatch):
         return []
 
     monkeypatch.setattr(nodes, "_llm_call", _spy_llm)
-    monkeypatch.setattr(provider, "_get_checker", lambda: object())
+    monkeypatch.setattr(nodes, "_get_checker", lambda: object())
     monkeypatch.setattr(nodes, "get_xbrl_facts", _no_xbrl)
     monkeypatch.setattr(nodes, "save_verification_receipt", lambda *a, **k: True)
-    monkeypatch.setattr(provider.get_settings(), "disable_cache_writes", True)
+    monkeypatch.setattr(nodes.get_settings(), "disable_cache_writes", True)
 
     state = {
         "original_question": "How did Tesla automotive revenue trend?",
@@ -239,10 +239,10 @@ def test_guard_fail_closes_on_xbrl_mismatch(monkeypatch):
         return [_fact("Apple", "revenue", 89_498_000_000.0)]
 
     monkeypatch.setattr(nodes, "_llm_call", _spy_llm)
-    monkeypatch.setattr(provider, "_get_checker", lambda: object())
+    monkeypatch.setattr(nodes, "_get_checker", lambda: object())
     monkeypatch.setattr(nodes, "get_xbrl_facts", _facts)
     monkeypatch.setattr(nodes, "save_verification_receipt", lambda *a, **k: True)
-    monkeypatch.setattr(provider.get_settings(), "disable_cache_writes", True)
+    monkeypatch.setattr(nodes.get_settings(), "disable_cache_writes", True)
 
     state = {
         "original_question": "What was Apple total revenue?",
@@ -275,10 +275,10 @@ def test_guard_certifies_when_xbrl_agrees(monkeypatch):
         return [_fact("Apple", "revenue", 89_498_000_000.0)]
 
     monkeypatch.setattr(nodes, "_llm_call", _spy_llm)
-    monkeypatch.setattr(provider, "_get_checker", lambda: object())
+    monkeypatch.setattr(nodes, "_get_checker", lambda: object())
     monkeypatch.setattr(nodes, "get_xbrl_facts", _facts)
     monkeypatch.setattr(nodes, "save_verification_receipt", lambda *a, **k: True)
-    monkeypatch.setattr(provider.get_settings(), "disable_cache_writes", True)
+    monkeypatch.setattr(nodes.get_settings(), "disable_cache_writes", True)
 
     state = {
         "original_question": "What was Apple total revenue?",

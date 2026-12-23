@@ -102,8 +102,8 @@ def _spy_auditor(monkeypatch):
         return _Audit(), provider.UsageCollector()
 
     monkeypatch.setattr(nodes, "_llm_call", _spy)
-    monkeypatch.setattr(provider, "_get_checker", lambda: object())
-    monkeypatch.setattr(provider.get_settings(), "disable_cache_writes", True)
+    monkeypatch.setattr(nodes, "_get_checker", lambda: object())
+    monkeypatch.setattr(nodes.get_settings(), "disable_cache_writes", True)
     monkeypatch.setattr(nodes, "save_verification_receipt",
                         lambda *a, **k: True)
     return calls
