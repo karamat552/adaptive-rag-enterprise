@@ -13,17 +13,6 @@ prompt — zero tokens, zero network.
 """
 import asyncio
 
-import pytest
-
-import adaptive_rag as ar
-import provider
-import nodes
-import provider
-import nodes
-import provider
-import nodes
-import provider
-import nodes
 import provider
 import nodes
 
@@ -48,7 +37,6 @@ def _state(n_docs: int) -> dict:
 
 
 def _fresh_settings(**kw):
-    import adaptive_rag as ar
     base = dict(provider="groq", router_model="openai/gpt-oss-20b",
                 fleet_model="qwen/qwen3.8-27b",
                 executive_model="openai/gpt-oss-120b",

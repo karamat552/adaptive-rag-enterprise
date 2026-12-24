@@ -26,26 +26,7 @@ if not (os.getenv("DB_DATABASE_URL") or os.getenv("NEON_DATABASE_URL")
 import pytest  # noqa: E402
 import nodes
 import provider
-import gates
 import retrieval
-import provider
-import nodes
-import gates
-import retrieval
-import state
-import provider
-import nodes
-import gates
-import retrieval
-import state
-import provider
-import nodes
-import retrieval
-import state
-import provider
-import nodes
-import retrieval
-import state
 
 
 # ============================== span mapping (ingest) ======================
