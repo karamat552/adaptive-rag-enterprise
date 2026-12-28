@@ -981,7 +981,10 @@ def _good_bundle():
                  "source": "Tesla_Q4_2023.pdf", "page": 4,
                  "char_start": cs, "char_end": ce,
                  "content": t[cs:ce], "transcript_version": 1}]
-    key = f'{evidence[0]["company"]}{evidence[0]["source"]}{evidence[0]["page"]}{t[cs:ce]}'
+    # The chain key is field-separated by \x1f (ASCII unit separator) -
+    # invisible in console output; captured byte-for-byte 2026-12-28.
+    key = (f'{evidence[0]["company"]}\x1f{evidence[0]["source"]}'
+           f'\x1f{evidence[0]["page"]}\x1f{t[cs:ce]}')
     evidence[0]["chunk_hash"] = _hashlib.sha256(key.encode("utf-8")).hexdigest()
     claims = [{"claim": "Total automotive revenues reached $21,563 million",
                "citations": [1]}]
@@ -1008,7 +1011,7 @@ def test_tamper_span_out_of_bounds_fails():
     r["evidence_json"][0]["char_end"] = t_len + 50      # past the transcript end
     out = verify_bundle_core(r, c, e, t, ct)
     assert out["verified"] is False, out
-    assert any(l["status"] == "span_out_of_bounds" for l in out["link_results"])
+    assert any(l["status"] == "span_out_of_bounds" for l in out["links"])
 
 
 def test_tamper_relabeled_company_fails_attribution():
@@ -1018,7 +1021,7 @@ def test_tamper_relabeled_company_fails_attribution():
     out = verify_bundle_core(r, c, e, t, ct)
     assert out["verified"] is False, out
     assert any(l["status"] == "attribution_mismatch"
-               for l in out["link_results"])
+               for l in out["links"])
 
 
 def test_tamper_content_mutation_fails():
