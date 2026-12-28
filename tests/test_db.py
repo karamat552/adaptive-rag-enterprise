@@ -469,3 +469,56 @@ def test_health_check_healthy_requires_both_identities(monkeypatch):
 
 
 
+
+
+# ============ Tier-1 RLS fail-closed unit tests (2026-12-25) ================
+# verify_rls_runtime_identity() is covered live by the @integration test
+# above; these pin its FAIL-CLOSED branches offline (mocked connection): a
+# superuser or BYPASSRLS runtime role must raise -- RLS cannot enforce
+# isolation behind such a role -- and a clean app_rag role must pass.
+
+def _mk_rls_conn(user, bypasses):
+    class _Cur:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+        def execute(self, *a, **k):
+            return None
+
+        def fetchone(self):
+            return (user, bypasses)
+
+    class _Conn:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+        def cursor(self, *a, **k):
+            return _Cur()
+
+    return _Conn()
+
+
+def test_rls_guard_raises_on_superuser_runtime_role(monkeypatch):
+    monkeypatch.setattr(db, "get_db_connection",
+                        lambda tenant_id=None: _mk_rls_conn("postgres", True))
+    with pytest.raises(RuntimeError, match="superuser or carries BYPASSRLS"):
+        db.verify_rls_runtime_identity()
+
+
+def test_rls_guard_raises_on_bypassrls_runtime_role(monkeypatch):
+    monkeypatch.setattr(db, "get_db_connection",
+                        lambda tenant_id=None: _mk_rls_conn("app_admin", True))
+    with pytest.raises(RuntimeError, match="app_admin"):
+        db.verify_rls_runtime_identity()
+
+
+def test_rls_guard_passes_clean_runtime_role(monkeypatch):
+    monkeypatch.setattr(db, "get_db_connection",
+                        lambda tenant_id=None: _mk_rls_conn("app_rag", False))
+    db.verify_rls_runtime_identity()      # must not raise

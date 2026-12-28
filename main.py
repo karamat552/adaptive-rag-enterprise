@@ -387,6 +387,11 @@ def _shape_result(final: Dict[str, Any], run_id: str, elapsed: float) -> Dict[st
                   "output": final.get("usage_out", 0),
                   "total": final.get("usage_total", 0),
                   "llm_calls": final.get("llm_calls", 0)},
+        # Per-stage wall-clock (Tier-1 instrumentation, 2026-12-25): the
+        # identical additive key arun_query surfaces, so scripts and BOTH
+        # serving endpoints (POST /query + SSE result) carry the same
+        # stage breakdown. Additive; backward-compatible.
+        "stage_ms": dict(final.get("_stage_ms") or {}),
         "latency_s": round(elapsed, 2),
     }
 
@@ -590,6 +595,8 @@ async def _event_stream(request: Request, question: str,
     yield _sse("start", {"run_id": run_id})
     final: Dict[str, Any] = {}
     accounted = False   # flips True once a result/error event is delivered
+    completed = False   # flips True on NORMAL stream exhaustion - the one
+                        # teardown path that is NOT a client disconnect
     async with _get_semaphore():
         stream = get_graph().astream(
             {"original_question": question, "retry_count": 0,
@@ -638,6 +645,7 @@ async def _event_stream(request: Request, question: str,
                     last_beat = time.monotonic()
                 elif mode == "values":
                     final = payload or final
+            completed = True   # normal exhaustion - never a disconnect
         except asyncio.CancelledError:
             logger.warning("[%s] SSE cancelled — token spend halted.", run_id)
             raise
@@ -650,7 +658,7 @@ async def _event_stream(request: Request, question: str,
             # Disconnect accounting must survive every teardown path: watchdog
             # return, CancelledError re-raise, AND GeneratorExit (aclose() by
             # the middleware) — none of which the except-clauses cover alone.
-            if not accounted:
+            if not accounted and not completed:
                 METRICS.inc("client_disconnects_total")
             # Cancels in-flight LLM calls if we aborted before exhaustion.
             with contextlib.suppress(Exception):

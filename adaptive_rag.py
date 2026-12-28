@@ -143,7 +143,7 @@ from retrieval import (
     _INTENT_BOOST_RULES,
     KNOWN_COMPANIES,
 )
-from state import MultiAgentState, _with_usage
+from state import MultiAgentState, _with_usage, timed_node
 import nodes
 from nodes import (
     _llm_call,
@@ -271,28 +271,31 @@ def route_premise(state: MultiAgentState) -> str:
 
 def build_graph():
     wf = StateGraph(MultiAgentState)
-    wf.add_node("cache_check", check_cache_node)
-    wf.add_node("gateway", route_question)
-    wf.add_node("bad_req", cannot_answer)
-    wf.add_node("premise", premise_fast_path)
-    wf.add_node("exec_db", execute_specialist_fleet)
-    wf.add_node("cross_check", cross_check_specialists)
-    wf.add_node("sharpen", sharpen_retrieval)
-    wf.add_node("csuite_synth", synthesize_csuite_report)
-    wf.add_node("validate", fact_checker_guard)
-    wf.add_node("rewrite", transform_query)
-    wf.add_node("abandon", global_knowledge_deployment)
-    wf.add_node("verified_refusal", verified_refusal)
+    # Every node is wired through state.timed_node (Tier-1 latency
+    # instrumentation): wall-clock per stage lands in state['_stage_ms'],
+    # short-circuits included, node bodies untouched.
+    wf.add_node("cache_check", timed_node("cache_check", check_cache_node))
+    wf.add_node("gateway", timed_node("gateway", route_question))
+    wf.add_node("bad_req", timed_node("bad_req", cannot_answer))
+    wf.add_node("premise", timed_node("premise", premise_fast_path))
+    wf.add_node("exec_db", timed_node("exec_db", execute_specialist_fleet))
+    wf.add_node("cross_check", timed_node("cross_check", cross_check_specialists))
+    wf.add_node("sharpen", timed_node("sharpen", sharpen_retrieval))
+    wf.add_node("csuite_synth", timed_node("csuite_synth", synthesize_csuite_report))
+    wf.add_node("validate", timed_node("validate", fact_checker_guard))
+    wf.add_node("rewrite", timed_node("rewrite", transform_query))
+    wf.add_node("abandon", timed_node("abandon", global_knowledge_deployment))
+    wf.add_node("verified_refusal", timed_node("verified_refusal", verified_refusal))
     # ADR-017 Phase 1: the SHADOW executor — builds Path-A candidates
     # for every query, runs the guard+template+gates, records the V1-
     # vs-V2 disagreement ledger, NEVER serves (fact_shadow.py's
     # isolation contract). Both terminal paths pass through it so
     # certified answers AND verified refusals are compared.
     from fact_shadow import shadow_fact_path
-    wf.add_node("shadow_fact", shadow_fact_path)
-    # ADR-017 Phase 2: the deterministic serving node — dormant unless
+    wf.add_node("shadow_fact", timed_node("shadow_fact", shadow_fact_path))
+    # ADR-017 Phase 2: the deterministic serving node - dormant unless
     # RAG_FACT_FASTPATH=1 (default OFF; A.2 gate governs production).
-    wf.add_node("fact_fastpath", fact_fastpath)
+    wf.add_node("fact_fastpath", timed_node("fact_fastpath", fact_fastpath))
 
     wf.set_entry_point("cache_check")
     # Cache replays pass through the shadow node too (live-caught
@@ -397,8 +400,11 @@ async def arun_query(question: str, *, tenant_id: Optional[str] = None,
         # self-pacing could never see the announced window. Thread it out.
         "quota_hint_s": final.get("quota_hint_s"),
         # Per-model token telemetry (token plan, 2026-09-10): which model
-        # burned what — the answer to 'where did the budget go?'
+        # burned what - the answer to 'where did the budget go?'
         "per_model": {k: dict(v) for k, v in _MODEL_USAGE.items()},
+        # Per-stage wall-clock latency (Tier-1 instrumentation, 2026-12-25):
+        # {node: ms} across the hot path incl. short-circuits. Additive key.
+        "stage_ms": dict(final.get("_stage_ms") or {}),
         "latency_s": round(time.perf_counter() - t0, 2),
     }
 

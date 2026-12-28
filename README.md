@@ -7,7 +7,7 @@
 > model-generated from an indexed corpus and checked by deterministic gates —
 > they can still be wrong, and no claim here is investment guidance.
 
-**390+ tests (offline suite 366 green; live/integration classes run separately) · every certification AND refusal crypto-receipted · 5 deterministic gates + LLM audit · 4 provider lanes**
+**516 tests (CI offline suite 493 green; live/integration classes run separately; pre-Tier-1 counts) · every certification AND refusal crypto-receipted · 6 deterministic gates + LLM audit · 4 provider lanes**
 
 > I built this to answer one question: *can an AI system prove — cryptographically,
 > deterministically, without trust — that every number it outputs came from a
@@ -45,7 +45,7 @@ python verify_certificate.py certificate.json
 # → EDGAR re-verification: hash the source PDF and compare
 ```
 
-**Five deterministic gates** run before the LLM auditor sees a single token —
+**Six deterministic fail-closed gates** run before the LLM auditor sees a single token —
 each one zero-cost, each one born from a live-caught fabrication attempt:
 
 | Gate | What it catches | Built because |
@@ -54,7 +54,12 @@ each one zero-cost, each one born from a live-caught fabrication attempt:
 | Unit/scale assertion | "$500M" when the table says "$433M" | Live catch: GLM approximation |
 | Growth direction | "Revenue grew" when it declined | XBRL crosscheck vs SEC facts |
 | XBRL reconciliation | Claims contradicting official SEC ground truth, with figure-level metric ownership | Live catch: metric-noun swap $40,111M |
-| Echo/injection guard | Prompt-injection echo, deliberation leakage | NEM reasoning model + adversarial probe |
+| Contradiction detection | Specialist reports asserting mutually exclusive figures | ADR-007 cross-check forensics |
+| Breakdown arithmetic | Part-whole tables whose members do not sum to the claimed total | Live referee catch (B02) |
+
+*(Three deterministic helpers support the gates without being gates: claim extraction `extract_claims`, unit-declaration parsing `parse_declared_units`, and the verified-sources ledger rebuild `rebuild_verified_ledger`.)*
+
+**Before the gates, at the draft boundary:** the echo/injection quarantine (`_strip_reasoning`) kills prompt-injection echoes and reasoning-model deliberation before certification — 19 distinct adversarial payloads neutralized across 23 committed assertions.
 
 *(The structured-output JSON-repair backstop — markdown-decorated output from
 reasoning models — is a parsing-recovery mechanism in the engine path, not a
@@ -111,9 +116,9 @@ this repo.*
                      │               │               │
                      │  ┌────────────▼────────────┐  │
                      │  │ ╔═══════════════════╗   │  │
-                     │  │ ║ 5 GATES           ║   │  │
+                     │  │ ║ 6 GATES           ║   │  │
                      │  │ ║ citation·scale·   ║   │  │
-                     │  │ ║ growth·XBRL·echo  ║   │  │
+                     │  │ ║ growth·XBRL·+2    ║   │  │
                      │  │ ╚═══════════════════╝   │  │
                      │  │ Audit Guard (120b)      │  │
                      │  └────────────┬────────────┘  │
@@ -134,14 +139,17 @@ this repo.*
 any stage degrades — the system *refuses* rather than certifies. It never
 returns an unverified answer as if it were verified.
 
+**Tenant isolation, enforced twice:** application-level `tenant_id` scoping over PostgreSQL row-level security on **all 8 tenant-scoped tables** (the 3 global/infra tables are tenant-less by design) — `ENABLE` + `FORCE` RLS on each, a non-`BYPASSRLS` runtime role verified at boot, and a separate privileged admin identity for DDL/maintenance only.
+
 ### V2 Phase 0 shipped — the span-anchored fact store (ADR-017)
 
 The V2 refactor ([ARCHITECTURE_V2_PROPOSAL.md](ARCHITECTURE_V2_PROPOSAL.md))
 inverts the pipeline: numbers are **looked up, not generated**. Phase 0 — the
 foundation — is live:
 
-- **`fact_rows`** (migration 006): every number anchored to exact PDF byte
-  spans (`char_start/char_end` slicing `page_transcripts` byte-exactly) with
+- **`fact_rows`** (migration 006): every number anchored to a page +
+  character span (`char_start/char_end` slicing the sha256-pinned
+  `page_transcripts` verbatim) with
   company·metric·period bound **at write time** — a lookup cannot misbind.
 - **Dual-key reconciliation** (Amendment 4): each consolidated fact row is
   checked against SEC-published XBRL at ingest (exact or ≤0.5% cross-scale).
@@ -345,7 +353,7 @@ Full ledger: [KNOWN_ISSUES.md](KNOWN_ISSUES.md) · Roadmap: [GAP_ANALYSIS.md](GA
 
 ```bash
 pytest tests/ -q --ignore=tests/test_answer_accuracy.py --ignore=tests/test_app.py
-# → 386 passed (offline + DB-integration when reachable; deterministic, CI-safe)
+# → 516 passed (offline + DB-integration when reachable; deterministic, CI-safe; pre-Tier-1 count)
 ```
 
 | Suite | Tests | What it proves |

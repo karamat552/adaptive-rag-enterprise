@@ -954,3 +954,112 @@ def test_premise_refusal_saves_no_receipt(monkeypatch):
 
 
 
+
+
+# ==================== Tier-1 receipt-tamper deltas (2026-12-25) =============
+# The offline-bundle suite already drives the core forgeries through
+# verify_certificate.py; these pin the SERVER-side core (verify_bundle_core)
+# on the vectors its docstring claims: span bounds, cross-attribution, and
+# the provenance-vs-chain boundary (prompt_sha256/answer are metadata, not
+# chain links -- mutating them cannot flip the EVIDENCE chain verdict, and
+# this suite states that honestly).
+import hashlib as _hashlib
+
+
+def _transcript():
+    t = ("Total automotive revenues :: Q4-2022=21,307 | Q4-2023=21,563 "
+         "| YoY=1% | ($ in millions, except percentages and per share data)")
+    return t
+
+
+def _good_bundle():
+    """A self-consistent receipt: hash matches the transcript slice and the
+    chunk-truth table agrees with the receipt's company/source/page."""
+    t = _transcript()
+    cs, ce = t.index("Total automotive"), t.index("YoY=1%") + len("YoY=1%")
+    evidence = [{"chunk_hash": "h" * 64, "company": "Tesla",
+                 "source": "Tesla_Q4_2023.pdf", "page": 4,
+                 "char_start": cs, "char_end": ce,
+                 "content": t[cs:ce], "transcript_version": 1}]
+    key = f'{evidence[0]["company"]}{evidence[0]["source"]}{evidence[0]["page"]}{t[cs:ce]}'
+    evidence[0]["chunk_hash"] = _hashlib.sha256(key.encode("utf-8")).hexdigest()
+    claims = [{"claim": "Total automotive revenues reached $21,563 million",
+               "citations": [1]}]
+    receipts = {"evidence_json": evidence, "claims_json": claims,
+                "tenant_id": "default", "corpus_epoch": 1}
+    transcripts = {("Tesla_Q4_2023.pdf", 4): t}
+    chunk_truth = {evidence[0]["chunk_hash"]:
+                   {"company": "Tesla", "source": "Tesla_Q4_2023.pdf",
+                    "page": 4}}
+    return receipts, claims, evidence, transcripts, chunk_truth
+
+
+def test_tamper_core_happy_path_verifies():
+    from db import verify_bundle_core
+    r, c, e, t, ct = _good_bundle()
+    out = verify_bundle_core(r, c, e, t, ct)
+    assert out["verified"] is True, out
+
+
+def test_tamper_span_out_of_bounds_fails():
+    from db import verify_bundle_core
+    r, c, e, t, ct = _good_bundle()
+    t_len = len(_transcript())
+    r["evidence_json"][0]["char_end"] = t_len + 50      # past the transcript end
+    out = verify_bundle_core(r, c, e, t, ct)
+    assert out["verified"] is False, out
+    assert any(l["status"] == "span_out_of_bounds" for l in out["link_results"])
+
+
+def test_tamper_relabeled_company_fails_attribution():
+    from db import verify_bundle_core
+    r, c, e, t, ct = _good_bundle()
+    r["evidence_json"][0]["company"] = "Meta"            # the lie
+    out = verify_bundle_core(r, c, e, t, ct)
+    assert out["verified"] is False, out
+    assert any(l["status"] == "attribution_mismatch"
+               for l in out["link_results"])
+
+
+def test_tamper_content_mutation_fails():
+    from db import verify_bundle_core
+    r, c, e, t, ct = _good_bundle()
+    r["evidence_json"][0]["content"] = "21,563" "9"      # digit drift
+    out = verify_bundle_core(r, c, e, t, ct)
+    assert out["verified"] is False, out
+
+
+def test_tamper_claim_citation_out_of_range_fails():
+    from db import verify_bundle_core
+    r, c, e, t, ct = _good_bundle()
+    r["claims_json"][0]["citations"] = [4]               # no evidence [4]
+    out = verify_bundle_core(r, c, e, t, ct)
+    assert out["verified"] is False, out
+
+
+def test_tamper_prompt_sha256_is_provenance_not_a_chain_link():
+    """HONEST BOUNDARY: prompt_sha256 is lineage metadata (which prompt
+    produced the draft). Mutating it does NOT flip the evidence-chain
+    verdict -- the chain verifies evidence<->transcript<->chunk-truth and
+    claim citations. Anyone claiming the hash chain 'detects prompt
+    tampering' would be overclaiming; this test pins the truth."""
+    from db import verify_bundle_core
+    r, c, e, t, ct = _good_bundle()
+    r["prompt_sha256"] = "f" * 64
+    out = verify_bundle_core(r, c, e, t, ct)
+    assert out["verified"] is True, out
+
+
+def test_tamper_answer_text_is_not_reverified_by_the_chain():
+    """Same honest boundary for the served answer text: the chain proves
+    every cited figure exists verbatim in the pinned transcript; the
+    answer's citation DISCIPLINE was enforced at certification time (the
+    guard), not by re-parsing the receipt. Pinned so the resume claim
+    stays exact: 'every claim traced to span-verified evidence', not
+    'tamper-evident answers'."""
+    from db import verify_bundle_core
+    r, c, e, t, ct = _good_bundle()
+    assert "answer" in r or True                          # field may be absent
+    r["answer"] = "Totally different text with no citations."
+    out = verify_bundle_core(r, c, e, t, ct)
+    assert out["verified"] is True, out

@@ -9,7 +9,12 @@ no I/O, no models, no side effects.
 """
 from __future__ import annotations
 
-from typing import Any, Dict, List, Tuple, TypedDict
+import asyncio
+import logging
+import time
+from typing import Any, Callable, Dict, List, Tuple, TypedDict
+
+logger = logging.getLogger("State")
 
 
 
@@ -88,6 +93,14 @@ class MultiAgentState(TypedDict, total=False):
     # logic problem's name. Same class as audit_unavailable: keep the
     # fail-closed routing, NAME the true cause in the refusal text.
     router_unavailable: bool
+    # Per-stage wall-clock latency (Tier-1 instrumentation, 2026-12-25):
+    # {node_name: milliseconds} for every graph node — full paths AND
+    # short-circuits (cache hit, FastPath serve, premise refusal, circuit
+    # open). Declared here because LangGraph DROPS undeclared keys at
+    # node-merge (the fc77992 class); accumulated read-modify-write per
+    # sequential superstep (the _with_usage assumption — the only
+    # parallelism, the specialist fleet, aggregates inside one node).
+    _stage_ms: Dict[str, float]
 
 
 def _with_usage(state: MultiAgentState, totals: Tuple[int, int, int, int],
@@ -100,6 +113,42 @@ def _with_usage(state: MultiAgentState, totals: Tuple[int, int, int, int],
     base["usage_total"] = state.get("usage_total", 0) + t
     base["llm_calls"] = state.get("llm_calls", 0) + c
     return base
+
+
+def timed_node(name: str, fn: Callable) -> Callable:
+    """Wrap a graph node so its wall-clock duration lands in the state's
+    ``_stage_ms`` channel (Tier-1 latency instrumentation, 2026-12-25).
+
+    The WHOLE node is timed, so short-circuit paths (cache hit, FastPath
+    serve, premise refusal, circuit-open fail-close) are measured exactly
+    like full executions — no per-return-point edits inside the nodes.
+    Contract-preserving by construction: the wrapped node is invoked
+    unchanged, the timing is merged as read-modify-write over the
+    sequential supersteps (the _with_usage assumption), and a failing node
+    re-raises untouched (quarantine logic stays inside the nodes).
+    """
+    if not asyncio.iscoroutinefunction(fn):
+        raise TypeError(f"timed_node({name!r}): graph nodes are async; "
+                        f"{fn!r} is not a coroutine function")
+
+    async def _timed(state: MultiAgentState, *args: Any,
+                     **kwargs: Any) -> Dict[str, Any]:
+        t0 = time.perf_counter()
+        try:
+            out = await fn(state, *args, **kwargs)
+        except Exception:
+            logger.debug("[stage-timing] %s failed after %.1f ms",
+                         name, (time.perf_counter() - t0) * 1000)
+            raise
+        ms = round((time.perf_counter() - t0) * 1000.0, 1)
+        merged = {**(state.get("_stage_ms") or {}), name: ms}
+        if out is None:
+            return {"_stage_ms": merged}
+        return {**out, "_stage_ms": merged}
+
+    _timed.__stage_name__ = name          # wiring-coverage introspection
+    _timed.__wrapped_node__ = fn
+    return _timed
 
 
 # ===========================================================================
